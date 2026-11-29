@@ -9,6 +9,7 @@ const schema = z.object({
   FRONTEND_ORIGIN: z.string().url(),
   MONGODB_URI: z.string().min(1),
   MONGODB_DB: z.string().default("nexdesk"),
+  MCP_INTERNAL_JWT_SECRET: z.string().min(32, "Debe tener al menos 32 caracteres"),
 });
 
 const parsed = schema.safeParse(process.env);
