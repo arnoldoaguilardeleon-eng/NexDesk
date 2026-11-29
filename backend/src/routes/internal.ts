@@ -3,6 +3,7 @@ import type { Response } from "express";
 import { z } from "zod";
 import { requireInternalToken } from "../middleware/internalAuth.js";
 import { getMyAccount } from "../services/account.js";
+import { getMessages, listConversations } from "../services/conversations.js";
 import { PRIORITIES, STATUSES, ServiceError, createTicket, listTickets } from "../services/tickets.js";
 
 /**
@@ -23,6 +24,14 @@ const listSchema = z.object({
   status: z.enum(STATUSES).optional(),
   priority: z.enum(PRIORITIES).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+const conversationsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+const messagesQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 
 function handleError(err: unknown, res: Response) {
@@ -58,6 +67,49 @@ router.get("/tickets", async (req, res) => {
   }
   try {
     res.json(await listTickets(req.auth!, parsed.data));
+  } catch (err) {
+    handleError(err, res);
+  }
+});
+
+/** Conversaciones recientes del usuario del token (MongoDB). Nunca devuelve las de otros usuarios. */
+router.get("/conversations", async (req, res) => {
+  const parsed = conversationsQuerySchema.safeParse(req.query);
+  if (!parsed.success) {
+    return res.status(400).json({ error: "Parámetros inválidos", details: parsed.error.issues });
+  }
+  try {
+    const rows = await listConversations(req.auth!, parsed.data.limit);
+    res.json(
+      rows.map((c) => ({
+        id: String(c._id),
+        title: c.title,
+        createdAt: c.created_at,
+        updatedAt: c.updated_at,
+      })),
+    );
+  } catch (err) {
+    handleError(err, res);
+  }
+});
+
+/** Mensajes de una conversación propia, en orden cronológico. 404 si no existe o es ajena. */
+router.get("/conversations/:id/messages", async (req, res) => {
+  const parsed = messagesQuerySchema.safeParse(req.query);
+  if (!parsed.success) {
+    return res.status(400).json({ error: "Parámetros inválidos", details: parsed.error.issues });
+  }
+  try {
+    const rows = await getMessages(req.auth!, req.params.id, parsed.data.limit);
+    res.json(
+      rows.map((m) => ({
+        id: String(m._id),
+        role: m.role,
+        content: m.content,
+        ticketId: (m as unknown as { ticket_id?: string }).ticket_id ?? null,
+        createdAt: m.created_at,
+      })),
+    );
   } catch (err) {
     handleError(err, res);
   }
