@@ -16,10 +16,11 @@ Este documento describe el **estado real** del proyecto. Una funcionalidad solo 
 |---|---|---|
 | Autenticación y roles con autorización en servidor | Hecho y probado | [auth-tests.md](evidence/auth-tests.md) |
 | PostgreSQL conectado y usado | Hecho y probado | [tickets-tests.md](evidence/tickets-tests.md) |
-| MongoDB conectado y usado | Hecho y probado (con script y por los endpoints internos; aún no desde el chat) | [mongodb-tests.md](evidence/mongodb-tests.md), [internal-conversations-tests.md](evidence/internal-conversations-tests.md) |
+| MongoDB conectado y usado | Hecho y probado (con script, endpoints internos y la herramienta `get_conversation_history`; aún no desde el chat) | [mongodb-tests.md](evidence/mongodb-tests.md), [internal-conversations-tests.md](evidence/internal-conversations-tests.md), [mcp-tools-tests.md](evidence/mcp-tools-tests.md) |
 | Tickets con reglas por rol y aislamiento por organización | Hecho y probado | [tickets-tests.md](evidence/tickets-tests.md) |
 | Capa interna para MCP: token interno firmado y endpoints internos (cuenta, tickets, conversaciones) | Hecho y probado (11 pruebas de token y tickets, 11 de conversaciones) | [internal-endpoints-tests.md](evidence/internal-endpoints-tests.md), [internal-conversations-tests.md](evidence/internal-conversations-tests.md) |
-| Servidor MCP, cliente MCP y al menos 3 herramientas | Pendiente | |
+| Servidor MCP con 4 herramientas (cuenta, crear y listar tickets, historial de conversaciones), descubiertas e invocadas con un cliente MCP de prueba y probadas con los 3 roles, sin IA | Hecho y probado | [mcp-server-probe.md](evidence/mcp-server-probe.md), [mcp-tools-tests.md](evidence/mcp-tools-tests.md), [MCP-TOOLS.md](MCP-TOOLS.md) |
+| Cliente MCP dentro del backend (lo usará el chat) | Pendiente | |
 | Primer flujo del chatbot con IA | Pendiente | |
 | Pago en modo de prueba (Stripe) | Pendiente | |
 | README inicial | Pendiente | |
@@ -125,13 +126,33 @@ Respuesta esperada: `{"ok":true,"db":"up","mongo":"up"}`.
 - Autenticación y tickets: las peticiones `curl`, con sus resultados esperados, están en [auth-tests.md](evidence/auth-tests.md) y [tickets-tests.md](evidence/tickets-tests.md).
 - Capa interna: [internal-endpoints-tests.md](evidence/internal-endpoints-tests.md) y [internal-conversations-tests.md](evidence/internal-conversations-tests.md). Usan `backend/scripts/mint-internal-token.ts` (token de 60 s) y `backend/scripts/seed-test-conversations.ts` (crea conversaciones de prueba; ejecutarlo una sola vez).
 
+**5. Servidor MCP y pruebas de herramientas.** Crea `mcp-server/.env` (nunca se sube al repositorio) con `MCP_INTERNAL_JWT_SECRET` (el mismo valor que en `backend/.env`), `PORT=4000` y `BACKEND_URL=http://localhost:3000`. Con el backend corriendo en una terminal, en otra:
+
+```bash
+cd mcp-server
+npm install
+npm run dev
+```
+
+En una tercera terminal, desde `mcp-server/` (los tokens duran 60 s, así que se generan y se usan en el mismo bloque):
+
+```bash
+TOKEN_EMP=$(cd ../backend && npx tsx scripts/mint-internal-token.ts empleado@test.com)
+TOKEN_TEC=$(cd ../backend && npx tsx scripts/mint-internal-token.ts tecnico@test.com)
+TOKEN_ADM=$(cd ../backend && npx tsx scripts/mint-internal-token.ts admin@test.com)
+npx tsx --env-file=.env scripts/probe-client.ts "$TOKEN_EMP"
+npx tsx --env-file=.env scripts/test-tools.ts "$TOKEN_EMP" "$TOKEN_TEC" "$TOKEN_ADM"
+```
+
+Al final de `test-tools.ts` se puede añadir `--create` para crear un ticket real como empleado (ejecutarlo una sola vez). Resultado esperado de ambos scripts: `TODAS LAS PRUEBAS PASARON`. Evidencia: [mcp-server-probe.md](evidence/mcp-server-probe.md) y [mcp-tools-tests.md](evidence/mcp-tools-tests.md).
+
 ---
 
 ## 5. Herramientas MCP
 
-**Capa interna (hecha y probada).** El servidor MCP no accederá a las bases de datos: llamará a estos endpoints internos del backend, separados de las rutas públicas.
+**Capa interna (hecha y probada).** El servidor MCP no accede a las bases de datos: llama a estos endpoints internos del backend, separados de las rutas públicas.
 
-| Endpoint interno | Herramienta que lo usará | Base | Visibilidad |
+| Endpoint interno | Herramienta que lo usa | Base | Visibilidad |
 |---|---|---|---|
 | `GET /internal/account` | `get_my_account` | PostgreSQL | Todos los roles |
 | `POST /internal/tickets` | `create_ticket` | PostgreSQL | Solo `employee` (admin y técnico reciben 403) |
@@ -140,11 +161,13 @@ Respuesta esperada: `{"ok":true,"db":"up","mongo":"up"}`.
 
 Reglas de seguridad: el token interno es HS256, dura 60 s y lleva `sub`, `org_id`, `iss`, `aud`, `iat` y `exp` (edad máxima aceptada: 90 s). El rol no viaja en el token: se consulta en `organization_members` en cada petición. La identidad sale solo del token; los campos de identidad del cuerpo se descartan. Los endpoints internos rechazan los JWT de Supabase y la ruta pública rechaza el token interno.
 
-**Pendiente:** el servidor MCP, el cliente MCP y las herramientas. Se documentarán con entradas, salidas, permisos y errores en `docs/MCP-TOOLS.md`. Previstas para el Avance 2: `get_my_account`, `create_ticket`, `list_tickets` y `get_conversation_history`.
+**Servidor MCP y herramientas (hechos y probados, sin IA).** El servidor (`mcp-server/`, puerto 4000, Streamable HTTP sin estado, SDK v2 con versiones exactas) valida el token interno, crea un servidor MCP por petición y expone 4 herramientas que llaman a los endpoints de la tabla anterior reenviando el token: `get_my_account`, `create_ticket`, `list_tickets` y `get_conversation_history`. Entradas, salidas, permisos y errores de cada una: [MCP-TOOLS.md](MCP-TOOLS.md). Pruebas: [mcp-server-probe.md](evidence/mcp-server-probe.md) (protocolo y rechazo de tokens inválidos) y [mcp-tools-tests.md](evidence/mcp-tools-tests.md) (herramientas con los 3 roles sobre PostgreSQL y MongoDB).
+
+**Pendiente:** el cliente MCP dentro del backend, que descubrirá e invocará las herramientas desde el chat. Hasta ahora se han descubierto e invocado con un cliente MCP de prueba (`mcp-server/scripts/`), sin un modelo de IA.
 
 ## 6. Chatbot con IA
 
-**Pendiente.** El proveedor de IA aún no está elegido.
+**Pendiente.** Proveedor elegido: Gemini (API de Google, nivel gratuito, sin costo para el proyecto), llamado desde el backend detrás de una interfaz propia (`AI_PROVIDER` y `AI_API_KEY`). El modelo exacto se fijará según la cuota gratuita de la cuenta. Flujo previsto: el backend valida identidad y rol, genera el token interno, descubre las herramientas con el cliente MCP, las ofrece al modelo, ejecuta las que pida (siempre vía MCP) y guarda la conversación en MongoDB.
 
 ## 7. Pagos (Stripe, modo de prueba)
 
@@ -164,8 +187,10 @@ El Avance 1 ya fue entregado y no se modifica. Diferencias de implementación:
 | `users` y `subscriptions` | Sin `created_at` ni `updated_at` en el diagrama | Se agregaron; `subscriptions.organization_id` es `UNIQUE` |
 | Índices de MongoDB | `conversation_id`, `user_id`, `created_at` | Tres índices compuestos que cubren esos campos |
 | Token interno | `sub`, `org_id`, `aud`, `exp` | Se añadieron `iss` e `iat` y una edad máxima aceptada de 90 s; HS256 con `jose` 6.2.15 |
+| SDK de MCP | Servidor TypeScript | SDK v2 oficial con versiones exactas (`server` 2.4.0, `client` 2.4.0, `node` 2.1.2, `express` 2.0.2); servidor sin estado, un servidor MCP por petición |
+| Respuesta de tickets a la IA | Sin especificar | Solo campos útiles: sin `reported_by`, `organization_id` ni `assigned_to` (se indica `assigned` verdadero o falso) y descripción recortada a 300 caracteres en listados |
 
-Se agregarán aquí los cambios que surjan al implementar MCP.
+Se agregarán aquí los cambios que surjan al implementar el chat, los pagos y el resto de herramientas.
 
 ## 9. Limitaciones conocidas
 
@@ -175,7 +200,9 @@ Se agregarán aquí los cambios que surjan al implementar MCP.
 - El backend solo tiene el script `dev`; faltan `build` y `start` para el despliegue.
 - No hay despliegue (el Avance 2 no lo exige).
 - El token interno no es de un solo uso (sin `jti`) y usa HS256 con un secreto compartido. Mejoras para producción: `jti` de un solo uso y clave asimétrica (EdDSA o RS256).
-- Ningún servidor MCP llama todavía a los endpoints internos.
+- Las herramientas MCP solo se han invocado con un cliente de prueba; el cliente MCP del backend y el chat aún no existen.
+- No se ha probado el mensaje de error con el backend apagado ni el vencimiento del token a mitad de una llamada.
+- El servidor MCP escucha solo en `127.0.0.1` y tiene únicamente scripts de desarrollo; para el despliegue faltan `build`, `start` y la configuración de host.
 
 ## 10. Bitácora
 
@@ -185,3 +212,5 @@ Se agregarán aquí los cambios que surjan al implementar MCP.
 | Hasta 26 nov 2026 | Autenticación y roles; PostgreSQL con 8 tablas; tickets (crear, listar y detalle) con aislamiento; MongoDB con conversaciones y mensajes | [auth](evidence/auth-tests.md), [tickets](evidence/tickets-tests.md), [mongodb](evidence/mongodb-tests.md) |
 | 28 nov 2026 | Planeación de MCP (SDK oficial v2, servidor separado en el puerto 4000, token interno de corta duración). Aún sin código de MCP en el repositorio | |
 | 29 nov 2026 | Etapa 2: token interno HS256 de 60 s, middleware que revalida el rol y endpoints internos de cuenta y tickets (commit `976aa69`). Etapa 2b: endpoints internos de conversaciones sobre MongoDB (commit `fd0a496`) | [internal-endpoints](evidence/internal-endpoints-tests.md), [internal-conversations](evidence/internal-conversations-tests.md) |
+| 29 nov 2026 | Etapa 3: servidor MCP mínimo en el puerto 4000 con SDK v2, validación del token interno y cliente de prueba (commit `1a3971a`) | [mcp-server-probe](evidence/mcp-server-probe.md) |
+| 29 nov 2026 | Etapa 5: 4 herramientas MCP (`get_my_account`, `create_ticket`, `list_tickets`, `get_conversation_history`) probadas con los 3 roles sin IA, y documentación de herramientas (commit `5b8e3b5`) | [mcp-tools-tests](evidence/mcp-tools-tests.md), [MCP-TOOLS](MCP-TOOLS.md) |
