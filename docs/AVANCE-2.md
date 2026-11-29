@@ -16,8 +16,9 @@ Este documento describe el **estado real** del proyecto. Una funcionalidad solo 
 |---|---|---|
 | Autenticación y roles con autorización en servidor | Hecho y probado | [auth-tests.md](evidence/auth-tests.md) |
 | PostgreSQL conectado y usado | Hecho y probado | [tickets-tests.md](evidence/tickets-tests.md) |
-| MongoDB conectado y usado | Hecho y probado (con script, aún no desde el chat) | [mongodb-tests.md](evidence/mongodb-tests.md) |
+| MongoDB conectado y usado | Hecho y probado (con script y por los endpoints internos; aún no desde el chat) | [mongodb-tests.md](evidence/mongodb-tests.md), [internal-conversations-tests.md](evidence/internal-conversations-tests.md) |
 | Tickets con reglas por rol y aislamiento por organización | Hecho y probado | [tickets-tests.md](evidence/tickets-tests.md) |
+| Capa interna para MCP: token interno firmado y endpoints internos (cuenta, tickets, conversaciones) | Hecho y probado (11 pruebas de token y tickets, 11 de conversaciones) | [internal-endpoints-tests.md](evidence/internal-endpoints-tests.md), [internal-conversations-tests.md](evidence/internal-conversations-tests.md) |
 | Servidor MCP, cliente MCP y al menos 3 herramientas | Pendiente | |
 | Primer flujo del chatbot con IA | Pendiente | |
 | Pago en modo de prueba (Stripe) | Pendiente | |
@@ -81,7 +82,7 @@ PostgreSQL es la fuente de verdad y MongoDB referencia sus identificadores (`use
 
 ## 4. Cómo reproducir lo que existe hoy
 
-Requisitos: Node.js (la versión exacta se documentará al elegir el SDK de MCP), una cuenta de Supabase y un cluster de MongoDB Atlas.
+Requisitos: Node.js 20 o superior (probado con v24.19.0), una cuenta de Supabase y un cluster de MongoDB Atlas.
 
 **1. Variables de entorno.** Desde la raíz del repo:
 
@@ -89,7 +90,7 @@ Requisitos: Node.js (la versión exacta se documentará al elegir el SDK de MCP)
 cp .env.example backend/.env
 ```
 
-Completa en `backend/.env` (nunca se sube al repositorio): `PORT`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `DATABASE_URL`, `FRONTEND_ORIGIN` y `MONGODB_URI` (opcional `MONGODB_DB`, por defecto `nexdesk`). Las demás variables de `.env.example` se usarán en etapas posteriores.
+Completa en `backend/.env` (nunca se sube al repositorio): `PORT`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `DATABASE_URL`, `FRONTEND_ORIGIN` y `MONGODB_URI` (opcional `MONGODB_DB`, por defecto `nexdesk`). Desde la etapa 2 el backend exige también `MCP_INTERNAL_JWT_SECRET` (mínimo 32 caracteres; se genera con `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`). Pon `MONGODB_URI` entre comillas dobles: el `&` de la URI rompe `source .env` en Bash. Las demás variables de `.env.example` se usarán en etapas posteriores.
 
 **2. Esquema y datos de prueba.** Ejecuta `backend/database/schema.sql` en el editor SQL de Supabase y crea los tres usuarios de prueba (`admin@test.com`, `tecnico@test.com`, `empleado@test.com`) con su membresía en "Demo Corp". Luego carga los datos semilla, desde `backend/`:
 
@@ -122,12 +123,24 @@ Respuesta esperada: `{"ok":true,"db":"up","mongo":"up"}`.
 **4. Pruebas.**
 - MongoDB: `npx tsx scripts/mongo-smoke.ts` (desde `backend/`; crea datos y los elimina al terminar).
 - Autenticación y tickets: las peticiones `curl`, con sus resultados esperados, están en [auth-tests.md](evidence/auth-tests.md) y [tickets-tests.md](evidence/tickets-tests.md).
+- Capa interna: [internal-endpoints-tests.md](evidence/internal-endpoints-tests.md) y [internal-conversations-tests.md](evidence/internal-conversations-tests.md). Usan `backend/scripts/mint-internal-token.ts` (token de 60 s) y `backend/scripts/seed-test-conversations.ts` (crea conversaciones de prueba; ejecutarlo una sola vez).
 
 ---
 
 ## 5. Herramientas MCP
 
-**Pendiente.** Se documentarán con entradas, salidas, permisos y errores en `docs/MCP-TOOLS.md`. Previstas para el Avance 2: `get_my_account`, `create_ticket`, `list_tickets` y `get_conversation_history`.
+**Capa interna (hecha y probada).** El servidor MCP no accederá a las bases de datos: llamará a estos endpoints internos del backend, separados de las rutas públicas.
+
+| Endpoint interno | Herramienta que lo usará | Base | Visibilidad |
+|---|---|---|---|
+| `GET /internal/account` | `get_my_account` | PostgreSQL | Todos los roles |
+| `POST /internal/tickets` | `create_ticket` | PostgreSQL | Solo `employee` (admin y técnico reciben 403) |
+| `GET /internal/tickets` | `list_tickets` | PostgreSQL | `employee` los suyos, `technician` los asignados, `admin` todos los de su organización |
+| `GET /internal/conversations` y `GET /internal/conversations/:id/messages` | `get_conversation_history` | MongoDB | Cada usuario solo las suyas (404 si es ajena) |
+
+Reglas de seguridad: el token interno es HS256, dura 60 s y lleva `sub`, `org_id`, `iss`, `aud`, `iat` y `exp` (edad máxima aceptada: 90 s). El rol no viaja en el token: se consulta en `organization_members` en cada petición. La identidad sale solo del token; los campos de identidad del cuerpo se descartan. Los endpoints internos rechazan los JWT de Supabase y la ruta pública rechaza el token interno.
+
+**Pendiente:** el servidor MCP, el cliente MCP y las herramientas. Se documentarán con entradas, salidas, permisos y errores en `docs/MCP-TOOLS.md`. Previstas para el Avance 2: `get_my_account`, `create_ticket`, `list_tickets` y `get_conversation_history`.
 
 ## 6. Chatbot con IA
 
@@ -150,6 +163,7 @@ El Avance 1 ya fue entregado y no se modifica. Diferencias de implementación:
 | Rol, prioridad, estado, plan y estado de pago | Texto libre | Restricciones `CHECK` con valores fijos |
 | `users` y `subscriptions` | Sin `created_at` ni `updated_at` en el diagrama | Se agregaron; `subscriptions.organization_id` es `UNIQUE` |
 | Índices de MongoDB | `conversation_id`, `user_id`, `created_at` | Tres índices compuestos que cubren esos campos |
+| Token interno | `sub`, `org_id`, `aud`, `exp` | Se añadieron `iss` e `iat` y una edad máxima aceptada de 90 s; HS256 con `jose` 6.2.15 |
 
 Se agregarán aquí los cambios que surjan al implementar MCP.
 
@@ -160,6 +174,8 @@ Se agregarán aquí los cambios que surjan al implementar MCP.
 - `ticket_comments`, `subscriptions`, `payments` y `chat_usage_daily` existen pero aún no tienen rutas ni lógica.
 - El backend solo tiene el script `dev`; faltan `build` y `start` para el despliegue.
 - No hay despliegue (el Avance 2 no lo exige).
+- El token interno no es de un solo uso (sin `jti`) y usa HS256 con un secreto compartido. Mejoras para producción: `jti` de un solo uso y clave asimétrica (EdDSA o RS256).
+- Ningún servidor MCP llama todavía a los endpoints internos.
 
 ## 10. Bitácora
 
@@ -168,3 +184,4 @@ Se agregarán aquí los cambios que surjan al implementar MCP.
 | 24 nov 2026 | Entrega del Avance 1 (propuesta) | [AVANCE-1.md](AVANCE-1.md) |
 | Hasta 26 nov 2026 | Autenticación y roles; PostgreSQL con 8 tablas; tickets (crear, listar y detalle) con aislamiento; MongoDB con conversaciones y mensajes | [auth](evidence/auth-tests.md), [tickets](evidence/tickets-tests.md), [mongodb](evidence/mongodb-tests.md) |
 | 28 nov 2026 | Planeación de MCP (SDK oficial v2, servidor separado en el puerto 4000, token interno de corta duración). Aún sin código de MCP en el repositorio | |
+| 29 nov 2026 | Etapa 2: token interno HS256 de 60 s, middleware que revalida el rol y endpoints internos de cuenta y tickets (commit `976aa69`). Etapa 2b: endpoints internos de conversaciones sobre MongoDB (commit `fd0a496`) | [internal-endpoints](evidence/internal-endpoints-tests.md), [internal-conversations](evidence/internal-conversations-tests.md) |
