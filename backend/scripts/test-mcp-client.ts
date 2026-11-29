@@ -20,6 +20,9 @@ interface Identity {
   organizationId: string;
 }
 
+/** Con --create se crea UN ticket real como empleado; sin la bandera no se crea ninguno. */
+const CREATE = process.argv.includes("--create");
+
 let failures = 0;
 function check(label: string, passed: boolean, detail = "") {
   console.log(`${passed ? "OK    " : "FALLA "} ${label}${detail ? ": " + detail : ""}`);
@@ -86,6 +89,54 @@ async function main() {
     counts.admin >= counts.employee && counts.admin >= counts.technician,
     JSON.stringify(counts),
   );
+
+  console.log("\n== create_ticket ==");
+  for (const u of USERS.filter((x) => x.role !== "employee")) {
+    const r = await callTool(ids[u.role], "create_ticket", {
+      title: "Intento no permitido",
+      description: "No debe crearse",
+    });
+    check(`${u.role} no puede crear`, r.isError && r.text.startsWith("Sin permiso"), r.text);
+  }
+  const empty = await callTool(ids.employee, "create_ticket", { title: "", description: "x" });
+  check("título vacío -> error de herramienta", empty.isError, empty.text.slice(0, 90));
+  if (CREATE) {
+    const made = await callTool(ids.employee, "create_ticket", {
+      title: "Ticket de prueba del cliente MCP del backend",
+      description: "Creado por scripts/test-mcp-client.ts con el rol employee",
+      priority: "low",
+    });
+    check(
+      "employee crea un ticket",
+      !made.isError && made.json.ticket?.number > 0 && made.json.ticket?.status === "open",
+      `número ${made.json.ticket?.number}`,
+    );
+    const mine = await callTool(ids.employee, "list_tickets", { limit: 50 });
+    check(
+      "el ticket nuevo aparece en su lista",
+      mine.json.tickets.some((t: Json) => t.number === made.json.ticket?.number),
+    );
+  } else {
+    console.log("(creación omitida: usa --create para crear UN ticket real como empleado)");
+  }
+
+  console.log("\n== get_conversation_history (MongoDB) ==");
+  const empList = await callTool(ids.employee, "get_conversation_history");
+  const admList = await callTool(ids.admin, "get_conversation_history");
+  check("empleado lista sus conversaciones", !empList.isError && empList.json.count >= 1, `${empList.json.count}`);
+  check("admin lista sus conversaciones", !admList.isError && admList.json.count >= 1, `${admList.json.count}`);
+  const ownId: string | undefined = empList.json.conversations?.[0]?.id;
+  const otherId: string | undefined = admList.json.conversations?.[0]?.id;
+  if (ownId) {
+    const msgs = await callTool(ids.employee, "get_conversation_history", { conversationId: ownId });
+    check("empleado lee los mensajes de su conversación", !msgs.isError && msgs.json.count >= 1, `${msgs.json.count} mensajes`);
+  }
+  if (otherId) {
+    const foreign = await callTool(ids.employee, "get_conversation_history", { conversationId: otherId });
+    check("empleado no lee la conversación del admin", foreign.isError && foreign.text.includes("no encontrada"), foreign.text);
+  }
+  const badId = await callTool(ids.employee, "get_conversation_history", { conversationId: "no-es-un-id" });
+  check("id inválido -> error de herramienta", badId.isError, badId.text.slice(0, 90));
 
   console.log(failures === 0 ? "\nTODAS LAS PRUEBAS PASARON" : `\n${failures} PRUEBA(S) FALLARON`);
 }
