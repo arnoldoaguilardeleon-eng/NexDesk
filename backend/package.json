@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "test:mcp": "tsx scripts/test-mcp-client.ts"
+    "test:mcp": "tsx scripts/test-mcp-client.ts",
+    "test:mcp:resilience": "tsx scripts/test-mcp-resilience.ts"
   },
   "keywords": [],
   "author": "",
