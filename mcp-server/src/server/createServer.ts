@@ -1,4 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/server";
+import { registerTools } from "../tools/index.js";
 import type { InternalIdentity } from "./auth.js";
 
 const INSTRUCTIONS = [
@@ -9,24 +10,7 @@ const INSTRUCTIONS = [
 
 /** Se crea un servidor por petición (modo sin estado); las herramientas usan la identidad del token. */
 export function createServer(identity: InternalIdentity): McpServer {
-  const server = new McpServer({ name: "nexdesk-mcp", version: "0.1.0" }, { instructions: INSTRUCTIONS });
-
-  server.registerTool(
-    "ping",
-    {
-      title: "Ping",
-      description:
-        "Comprueba que el servidor MCP responde y que el token interno es válido. Devuelve el id de usuario y de organización del token. No recibe parámetros.",
-    },
-    async () => ({
-      content: [
-        {
-          type: "text",
-          text: JSON.stringify({ ok: true, userId: identity.userId, organizationId: identity.organizationId }),
-        },
-      ],
-    }),
-  );
-
+  const server = new McpServer({ name: "nexdesk-mcp", version: "0.2.0" }, { instructions: INSTRUCTIONS });
+  registerTools(server, identity);
   return server;
 }

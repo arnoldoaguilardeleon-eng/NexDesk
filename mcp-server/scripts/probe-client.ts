@@ -49,13 +49,13 @@ async function statusOf(token?: string) {
 const client = new Client({ name: "nexdesk-probe", version: "0.1.0" });
 await client.connect(new StreamableHTTPClientTransport(new URL(url), { authProvider: { token: async () => goodToken } }));
 const tools = (await client.listTools()).tools.map((t) => t.name);
-check("tools/list descubre las herramientas", tools.includes("ping"), tools.join(", "));
+check("tools/list descubre las herramientas", tools.includes("get_my_account"), tools.join(", "));
 check("el servidor publica instrucciones para el modelo", Boolean(client.getInstructions()));
-const res = await client.callTool({ name: "ping", arguments: {} });
+const res = await client.callTool({ name: "get_my_account", arguments: {} });
 const first = res.content[0];
 const body = first && first.type === "text" ? JSON.parse(first.text) : {};
-check("tools/call ping responde ok", body.ok === true, JSON.stringify(body));
-check("la identidad sale del token (userId coincide con sub)", body.userId === decodeJwt(goodToken).sub);
+check("tools/call get_my_account responde sin error", res.isError !== true, body.role ?? "");
+check("la identidad sale del token (user.id coincide con sub)", body.user?.id === decodeJwt(goodToken).sub);
 await client.close();
 
 // 2. Rechazos
