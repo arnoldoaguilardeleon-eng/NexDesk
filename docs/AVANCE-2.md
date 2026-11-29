@@ -1,4 +1,4 @@
-# NexDesk: Avance 2 (documento de trabajo)
+# NexDesk: Avance 2 
 
 **Materia:** Programación Lógica y Funcional, Unidad 4
 **Equipo:** 04, Grupo 8AA
