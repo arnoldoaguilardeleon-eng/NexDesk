@@ -11,6 +11,13 @@ export interface ConversationDoc {
   updated_at: Date;
 }
 
+/** Llamada a una herramienta propuesta por el modelo. */
+export interface StoredToolCall {
+  id: string;
+  name: string;
+  args: Record<string, unknown>;
+}
+
 export interface MessageDoc {
   _id: ObjectId;
   conversation_id: ObjectId;
@@ -19,6 +26,18 @@ export interface MessageDoc {
   ticket_id?: string;
   role: "user" | "assistant" | "tool";
   content: string;
+  /** Solo en mensajes "assistant": herramientas que el modelo propuso en ese turno. */
+  tool_calls?: StoredToolCall[];
+  /** Solo en mensajes "tool": id de la llamada a la que responden y su resultado (en `content`). */
+  tool_call_id?: string;
+  tool_name?: string;
+  tool_status?: "ok" | "error";
+  /**
+   * Turno completo del modelo tal como lo devolvió el proveedor (incluye las firmas de pensamiento
+   * de Gemini). Es opaco y solo lo interpreta el adaptador de `provider`. Nunca se expone por la API.
+   */
+  provider?: string;
+  provider_data?: unknown;
   created_at: Date;
 }
 
