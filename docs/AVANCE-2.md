@@ -21,7 +21,8 @@ Este documento describe el **estado real** del proyecto. Una funcionalidad solo 
 | Capa interna para MCP: token interno firmado y endpoints internos (cuenta, tickets, conversaciones) | Hecho y probado (11 pruebas de token y tickets, 11 de conversaciones) | [internal-endpoints-tests.md](evidence/internal-endpoints-tests.md), [internal-conversations-tests.md](evidence/internal-conversations-tests.md) |
 | Servidor MCP con 4 herramientas (cuenta, crear y listar tickets, historial de conversaciones), descubiertas e invocadas con un cliente MCP de prueba y probadas con los 3 roles, sin IA | Hecho y probado | [mcp-server-probe.md](evidence/mcp-server-probe.md), [mcp-tools-tests.md](evidence/mcp-tools-tests.md), [MCP-TOOLS.md](MCP-TOOLS.md) |
 | Cliente MCP dentro del backend (lo usará el chat), probado con los 3 roles, con el backend apagado y con el token vencido, sin IA | Hecho y probado | [mcp-client-tests.md](evidence/mcp-client-tests.md) |
-| Primer flujo del chatbot con IA | Pendiente | |
+| Bucle de Function Calling del chat (el modelo propone herramientas; el backend las valida y ejecuta), con proveedor falso, sin IA real | Hecho en código (commit `9a1c524`) con script de prueba; la evidencia con su salida aún no está en `docs/evidence/` | [test-chat-loop.ts](../backend/scripts/test-chat-loop.ts) |
+| Primer flujo del chatbot con IA real (Gemini + MCP + MongoDB, con un usuario autenticado) | En progreso: sin confirmar de extremo a extremo | |
 | Pago en modo de prueba (Stripe) | Pendiente | |
 | README inicial | Pendiente | |
 
@@ -175,11 +176,19 @@ Reglas de seguridad: el token interno es HS256, dura 60 s y lleva `sub`, `org_id
 
 **Cliente MCP del backend (hecho y probado, sin IA).** `backend/src/mcp/client.ts` exporta `withMcpClient(identidad, fn)`: abre un cliente MCP para un usuario, ejecuta `fn` y lo cierra siempre. Se crea un cliente por usuario y por petición (el token lleva la identidad) y `authProvider.token()` firma un token interno nuevo antes de cada petición HTTP, de modo que una herramienta no se ejecuta con un token vencido. Usa `@modelcontextprotocol/client` 2.4.0 (versión exacta) y requiere `MCP_SERVER_URL` en el backend. Pruebas: [mcp-client-tests.md](evidence/mcp-client-tests.md) (las 4 herramientas con los 3 roles, backend apagado y vencimiento del token).
 
-**Pendiente:** ninguna ruta del backend usa todavía este cliente; el chat y la integración con Gemini siguen sin hacerse.
+**Pendiente:** el repositorio todavía no contiene ninguna ruta que use este cliente; la ruta `/chat` y el adaptador de Gemini se están integrando y aún no están confirmados de extremo a extremo.
 
 ## 6. Chatbot con IA
 
-**Pendiente.** Proveedor elegido: Gemini (API de Google, nivel gratuito, sin costo para el proyecto), llamado desde el backend detrás de una interfaz propia (`AI_PROVIDER` y `AI_API_KEY`). El modelo exacto se fijará según la cuota gratuita de la cuenta. Flujo previsto: el backend valida identidad y rol, genera el token interno, descubre las herramientas con el cliente MCP, las ofrece al modelo, ejecuta las que pida (siempre vía MCP) y guarda la conversación en MongoDB.
+**Estado: en progreso.** Proveedor elegido: Gemini (API de Google, nivel gratuito, sin costo para el proyecto), llamado desde el backend detrás de una interfaz propia (`AI_PROVIDER` y `AI_API_KEY`; la clave vive solo en el backend). Flujo previsto: el backend valida identidad y rol, genera el token interno, descubre las herramientas con el cliente MCP, las ofrece al modelo, ejecuta las que pida (siempre vía MCP) y guarda la conversación en MongoDB.
+
+**Hecho en el repositorio (etapa 7.3a, commit `9a1c524`, sin IA real):**
+
+- **Contrato neutral de proveedor** (`backend/src/ai/types.ts`): el chat solo conoce `ToolSpec`, `ToolCall`, `ChatMessage` y `AiProvider`; cada proveedor (Gemini, uno falso para pruebas) se traduce a este formato. Los errores del proveedor se clasifican (`rate_limit`, `unavailable`, `auth`, `bad_request`, `invalid_response`) para responder con un mensaje claro sin filtrar detalles.
+- **Bucle de Function Calling** (`backend/src/ai/loop.ts`): el modelo solo propone herramientas; el backend decide. Controles: solo se ejecutan herramientas de la lista permitida para el rol; los argumentos deben ser un objeto; máximo 3 llamadas por paso, 4 iteraciones por mensaje del usuario y 30 s por llamada al modelo; los resultados se truncan a 8000 caracteres; una excepción de la herramienta llega al modelo como un error genérico, sin detalles internos; el historial enviado al modelo es una copia. Si el modelo falla después de ejecutar herramientas, se conserva un turno parcial que termina en un mensaje del asistente indicando qué acciones sí se realizaron.
+- **Script de prueba** (`backend/scripts/test-chat-loop.ts`, con proveedor y herramientas falsos, sin bases de datos): cubre flujo normal, herramienta no permitida, argumentos inválidos, límite de llamadas por paso, corte por iteraciones, truncado de resultados, fallos del proveedor con y sin turno parcial y respuesta vacía. Se ejecuta desde `backend/` con `npx tsx scripts/test-chat-loop.ts` y debe terminar con `TODAS LAS PRUEBAS PASARON`. Falta guardar su salida como evidencia.
+
+**Pendiente:** el adaptador de Gemini y la ruta `/chat` existen en la copia de trabajo, pero aún no están en el repositorio. Todavía no se ha confirmado una conversación real de extremo a extremo con Gemini y un usuario autenticado. Sin esa prueba, el chat con IA no se considera hecho.
 
 ## 7. Pagos (Stripe, modo de prueba)
 
@@ -213,7 +222,9 @@ Se agregarán aquí los cambios que surjan al implementar el chat, los pagos y e
 - El backend solo tiene el script `dev`; faltan `build` y `start` para el despliegue.
 - No hay despliegue (el Avance 2 no lo exige).
 - El token interno no es de un solo uso (sin `jti`) y usa HS256 con un secreto compartido. Mejoras para producción: `jti` de un solo uso y clave asimétrica (EdDSA o RS256).
-- El cliente MCP del backend solo se ha usado desde scripts de prueba: ninguna ruta lo usa todavía y el chat con Gemini no existe.
+- El cliente MCP del backend solo se ha usado desde scripts de prueba; el chat con Gemini aún no está confirmado de extremo a extremo.
+- El bucle de Function Calling se probó únicamente con un proveedor y herramientas falsos; no se ha probado contra el comportamiento real de Gemini (cuota, latencia, formato de respuestas).
+- El frontend (React + TypeScript + Vite) acaba de inicializarse: aún no tiene inicio de sesión, chat ni vista de tickets.
 - El backend apagado y el vencimiento del token se probaron con una sola herramienta (`get_my_account`) y un solo usuario; el comportamiento con varias herramientas encadenadas en una conversación se probará con el chat.
 - El servidor MCP escucha solo en `127.0.0.1` y tiene únicamente scripts de desarrollo; para el despliegue faltan `build`, `start` y la configuración de host.
 
@@ -228,3 +239,4 @@ Se agregarán aquí los cambios que surjan al implementar el chat, los pagos y e
 | 29 nov 2026 | Etapa 3: servidor MCP mínimo en el puerto 4000 con SDK v2, validación del token interno y cliente de prueba (commit `1a3971a`) | [mcp-server-probe](evidence/mcp-server-probe.md) |
 | 29 nov 2026 | Etapa 5: 4 herramientas MCP (`get_my_account`, `create_ticket`, `list_tickets`, `get_conversation_history`) probadas con los 3 roles sin IA, y documentación de herramientas (commit `5b8e3b5`) | [mcp-tools-tests](evidence/mcp-tools-tests.md), [MCP-TOOLS](MCP-TOOLS.md) |
 | 29 nov 2026 | Etapa 6: cliente MCP dentro del backend (`withMcpClient`, token interno firmado antes de cada petición) y pruebas sin IA: 4 herramientas con los 3 roles, backend apagado y token vencido (commits `0487b27`, `c016567`, `615aa4a`, `2e88b00` y evidencia `d0dd0d8`) | [mcp-client-tests](evidence/mcp-client-tests.md) |
+| 30 nov 2026 | Etapa 7.3a: contrato neutral de proveedor de IA y bucle de Function Calling con límites, validación y turno parcial, con script de prueba sin IA real (commit `9a1c524`). Se inicializó el frontend con Vite (React + TypeScript) | [test-chat-loop.ts](../backend/scripts/test-chat-loop.ts) (evidencia pendiente) |
