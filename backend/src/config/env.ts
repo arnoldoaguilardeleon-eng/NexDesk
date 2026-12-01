@@ -19,6 +19,9 @@ const schema = z.object({
   AI_PROVIDER: blankAsUndefined(z.enum(["gemini", "mistral"]).default("gemini")),
   AI_MODEL: blankAsUndefined(z.string().min(1).optional()),
   AI_API_KEY: blankAsUndefined(z.string().min(1).optional()),
+  STRIPE_SECRET_KEY: blankAsUndefined(z.string().min(1).optional()),
+  STRIPE_WEBHOOK_SECRET: blankAsUndefined(z.string().min(1).optional()),
+  STRIPE_PRO_PRICE_ID: blankAsUndefined(z.string().min(1).optional()),
 });
 
 const parsed = schema.safeParse(process.env);

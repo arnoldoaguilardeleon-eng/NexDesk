@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Loader2, LogOut, MessageSquarePlus, Send, Wrench } from 'lucide-react'
+import { CreditCard, Loader2, LogOut, MessageSquarePlus, Send, Wrench } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { apiFetch, ApiError } from '../lib/api'
 import type { ChatTurnResult, Conversation, Profile, Role, StoredMessage, ToolUse } from '../types'
@@ -11,6 +11,13 @@ interface UiMessage {
   content: string
   toolsUsed?: ToolUse[]
   failed?: boolean
+}
+
+interface BillingStatus {
+  plan: 'free' | 'pro'
+  status: string
+  active: boolean
+  currentPeriodEnd: string | null
 }
 
 const ROLE_LABEL: Record<Role, string> = {
@@ -52,11 +59,69 @@ export default function Chat({ profile }: { profile: Profile }) {
   const [sending, setSending] = useState(false)
   const [input, setInput] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [billingStatus, setBillingStatus] = useState<BillingStatus | null>(null)
+  const [checkoutLoading, setCheckoutLoading] = useState(false)
+  const [billingNotice, setBillingNotice] = useState<string | null>(null)
+  const [billingError, setBillingError] = useState<string | null>(null)
   const loadSeq = useRef(0)
   const bottomRef = useRef<HTMLDivElement>(null)
 
   const refreshList = useCallback(async () => {
     setConversations(await apiFetch<Conversation[]>('/chat/conversations'))
+  }, [])
+
+  const refreshBilling = useCallback(async () => {
+    const status = await apiFetch<BillingStatus>('/billing/status')
+    setBillingStatus(status)
+  }, [])
+
+  useEffect(() => {
+    refreshBilling().catch((e) => setBillingError(errMsg(e)))
+  }, [refreshBilling])
+
+  useEffect(() => {
+    let cancelled = false
+    const params = new URLSearchParams(window.location.search)
+    const result = params.get('billing')
+
+    if (result) {
+      params.delete('billing')
+      params.delete('session_id')
+      const query = params.toString()
+      window.history.replaceState(
+        {}, '', window.location.pathname + (query ? '?' + query : '') + window.location.hash
+      )
+    }
+
+    if (result === 'cancelled') {
+      setBillingNotice('No se realizó ningún cambio en tu suscripción.')
+    }
+
+    if (result === 'success') {
+      setBillingNotice('Checkout completado. Esperando confirmación de Stripe…')
+      void (async () => {
+        for (let attempt = 0; attempt < 12; attempt++) {
+          if (cancelled) return
+          try {
+            const status = await apiFetch<BillingStatus>('/billing/status')
+            if (cancelled) return
+            setBillingStatus(status)
+            if (status.active) {
+              setBillingNotice('¡NexDesk Pro está activo para tu organización!')
+              return
+            }
+          } catch {
+            // El webhook puede estar todavía procesándose.
+          }
+          await new Promise((resolve) => setTimeout(resolve, 1500))
+        }
+        if (!cancelled) {
+          setBillingNotice('Stripe aún no confirma la suscripción. Actualiza el estado en unos segundos.')
+        }
+      })()
+    }
+
+    return () => { cancelled = true }
   }, [])
 
   useEffect(() => {
@@ -91,6 +156,21 @@ export default function Chat({ profile }: { profile: Profile }) {
     setMessages([])
     setError(null)
     setLoadingMessages(false)
+  }
+
+  async function startCheckout() {
+    setCheckoutLoading(true)
+    setBillingError(null)
+    setBillingNotice(null)
+    try {
+      const result = await apiFetch<{ url: string }>('/billing/checkout', {
+        method: 'POST',
+      })
+      window.location.assign(result.url)
+    } catch (e) {
+      setBillingError(errMsg(e))
+      setCheckoutLoading(false)
+    }
   }
 
   function addAssistant(result: ChatTurnResult) {
@@ -198,13 +278,43 @@ export default function Chat({ profile }: { profile: Profile }) {
       <main className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-between gap-4 border-b border-line bg-white px-6 py-4">
           <h1 className="truncate text-lg font-black">{active?.title ?? 'Nueva conversación'}</h1>
-          <span className="shrink-0 rounded-full bg-brand-soft px-3 py-1 text-xs font-extrabold text-brand-strong">
-            {ROLE_LABEL[profile.role]}
-          </span>
+          <div className="flex shrink-0 items-center gap-3">
+            {profile.role === 'admin' && (
+              billingStatus?.active ? (
+                <span className="rounded-full bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700">
+                  Plan Pro activo
+                </span>
+              ) : (
+                <button
+                  onClick={() => void startCheckout()}
+                  disabled={checkoutLoading}
+                  className="inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2 text-xs font-bold text-white transition hover:bg-brand-strong disabled:opacity-50"
+                >
+                  {checkoutLoading ? <Loader2 className="size-4 animate-spin" /> : <CreditCard className="size-4" />}
+                  {checkoutLoading ? 'Procesando…' : 'Contratar Pro · $199/mes'}
+                </button>
+              )
+            )}
+            <span className="rounded-full bg-brand-soft px-3 py-2 text-xs font-extrabold text-brand-strong">
+              {ROLE_LABEL[profile.role]}
+            </span>
+          </div>
         </header>
 
         <div className="flex-1 space-y-4 overflow-y-auto p-6">
           {loadingMessages && <Loader2 className="mx-auto size-5 animate-spin text-slate-400" />}
+
+          {billingNotice && (
+            <div className="rounded-card border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
+              {billingNotice}
+            </div>
+          )}
+
+          {billingError && (
+            <div className="rounded-card border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              {billingError}
+            </div>
+          )}
 
           {showEmpty && (
             <div className="mx-auto mt-16 max-w-xl text-center">
