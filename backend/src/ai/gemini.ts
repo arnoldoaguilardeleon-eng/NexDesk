@@ -23,12 +23,22 @@ function classifyError(error: unknown): AiProviderError {
   return new AiProviderError("bad_request", "Gemini no pudo procesar la solicitud.");
 }
 
+/** Comprueba que un valor guardado como providerData tiene la forma de un turno de Gemini. */
+function isGeminiContent(value: unknown): value is Content {
+  return typeof value === "object" && value !== null && Array.isArray((value as { parts?: unknown }).parts);
+}
+
 function toGeminiContent(message: ChatMessage): Content {
   if (message.role === "user") {
     return { role: "user", parts: [{ text: message.content }] };
   }
 
   if (message.role === "assistant") {
+    // Si guardamos el turno original de Gemini (con sus firmas de razonamiento), se reenvía tal cual.
+    if (message.provider === "gemini" && isGeminiContent(message.providerData) && message.providerData.parts?.length) {
+      return { role: "model", parts: message.providerData.parts };
+    }
+
     const parts: NonNullable<Content["parts"]> = [];
     if (message.content) parts.push({ text: message.content });
 
@@ -58,6 +68,21 @@ function toGeminiContent(message: ChatMessage): Content {
   };
 }
 
+/** Gemini exige que las respuestas de herramientas pedidas en paralelo vayan juntas en un solo turno. */
+function buildContents(history: ChatMessage[]): Content[] {
+  const contents: Content[] = [];
+  for (const message of history) {
+    const content = toGeminiContent(message);
+    const last = contents[contents.length - 1];
+    if (message.role === "tool" && last?.role === "user" && last.parts?.every((p) => p.functionResponse)) {
+      last.parts.push(...(content.parts ?? []));
+    } else {
+      contents.push(content);
+    }
+  }
+  return contents;
+}
+
 export class GeminiProvider implements AiProvider {
   readonly name = "gemini";
   private readonly client: GoogleGenAI;
@@ -69,7 +94,7 @@ export class GeminiProvider implements AiProvider {
   }
 
   async generate(input: GenerateInput): Promise<ModelTurn> {
-    const contents = input.history.map(toGeminiContent);
+    const contents = buildContents(input.history);
 
     try {
       const response = await this.client.models.generateContent({
@@ -108,6 +133,7 @@ export class GeminiProvider implements AiProvider {
         text,
         toolCalls,
         provider: this.name,
+        providerData: response.candidates?.[0]?.content,
         usage: {
           inputTokens: response.usageMetadata?.promptTokenCount,
           outputTokens: response.usageMetadata?.candidatesTokenCount,
@@ -115,6 +141,7 @@ export class GeminiProvider implements AiProvider {
       };
     } catch (error) {
       if (error instanceof AiProviderError) throw error;
+      console.error("[gemini] error original:", String(error instanceof Error ? error.message : error).replace(/AIza[\w-]{20,}/g, "AIza***").slice(0, 800));
       throw classifyError(error);
     }
   }
