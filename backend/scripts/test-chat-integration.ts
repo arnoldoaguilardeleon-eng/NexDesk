@@ -104,10 +104,10 @@ async function main() {
   );
 
   check(
-    "el modelo recibió las herramientas permitidas",
+    "el modelo recibi\u00f3 las cuatro herramientas permitidas al empleado",
     employeeProvider.calls[0]?.tools.some((t) => t.name === "get_my_account") === true &&
       employeeProvider.calls[0]?.tools.some((t) => t.name === "create_ticket") === true &&
-      employeeProvider.calls[0]?.tools.some((t) => t.name === "get_conversation_history") === false,
+      employeeProvider.calls[0]?.tools.some((t) => t.name === "get_conversation_history") === true,
     employeeProvider.calls[0]?.tools.map((t) => t.name).join(", "),
   );
 
@@ -217,6 +217,49 @@ async function main() {
     !adminResult.failed &&
       adminResult.reply === "Prueba de permisos completada.",
   );
+
+  console.log("\n== 4. Un rol no autorizado intenta forzar create_ticket ==");
+
+  const technician = await authOf("tecnico@test.com");
+
+  for (const [label, user] of [["admin", admin], ["tecnico", technician]] as const) {
+    const title = "PRUEBA-ROL-" + label + "-" + Date.now();
+    const conversation = await createConversation(user, "Prueba de create_ticket forzado (" + label + ")");
+    const conversationId = String(conversation._id);
+    testConversationIds.push(conversationId);
+
+    // El modelo simulado propone create_ticket aunque no se le ofrecio.
+    const forcedProvider = scriptedProvider([
+      toolTurn([{ name: "create_ticket", args: { title, description: "No debe crearse." } }]),
+      textTurn("No puedo crear tickets con tu rol."),
+    ]);
+
+    const forcedResult = await runChatTurn({
+      auth: user,
+      conversationId,
+      message: "Crea un ticket de prueba.",
+      provider: forcedProvider,
+    });
+
+    check(
+      label + ": la llamada propuesta se rechaza como error",
+      forcedResult.toolsUsed.some((t) => t.name === "create_ticket" && t.status === "error"),
+      JSON.stringify(forcedResult.toolsUsed),
+    );
+
+    check(
+      label + ": el modelo recibe el error de la herramienta",
+      forcedProvider.calls[1]?.history.some(
+        (m) => m.role === "tool" && m.toolName === "create_ticket" && m.toolStatus === "error",
+      ) === true,
+    );
+
+    const { rows } = await pool.query<{ n: number }>(
+      "select count(*)::int as n from tickets where title = $1",
+      [title],
+    );
+    check(label + ": no se creo ningun ticket en PostgreSQL", rows[0]?.n === 0, "tickets encontrados: " + rows[0]?.n);
+  }
 
   console.log(
     failures === 0

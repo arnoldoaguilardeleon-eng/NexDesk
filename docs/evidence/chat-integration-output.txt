@@ -1,0 +1,36 @@
+
+> backend@1.0.0 test:chat:integration
+> tsx scripts/test-chat-integration.ts
+
+Conectando con MongoDB...
+
+== 1. Integración empleado: IA simulada + MCP real + MongoDB ==
+OK     el servicio devuelve una respuesta: La consulta MCP se ejecutó correctamente.
+OK     el modelo recibió las cuatro herramientas permitidas al empleado: get_my_account, create_ticket, list_tickets, get_conversation_history
+OK     el modelo recibió el resultado real de MCP
+OK     MCP devolvió la identidad del empleado: role=employee
+OK     se ejecutó una herramienta MCP correctamente
+
+== 2. Persistencia del turno en MongoDB ==
+OK     se guardaron los cuatro mensajes del turno: 4 mensajes
+OK     se conservó el orden user -> assistant -> tool -> assistant: user -> assistant -> tool -> assistant
+OK     se guardó la llamada a la herramienta
+OK     se guardó el resultado de MCP
+OK     se guardó el proveedor simulado
+
+== 3. Restricción de herramientas para admin ==
+OK     admin recibe get_my_account
+OK     admin NO recibe create_ticket
+OK     la conversación de admin también funciona
+
+== 4. Un rol no autorizado intenta forzar create_ticket ==
+OK     admin: la llamada propuesta se rechaza como error: [{"name":"create_ticket","status":"error"}]
+OK     admin: el modelo recibe el error de la herramienta
+OK     admin: no se creo ningun ticket en PostgreSQL: tickets encontrados: 0
+OK     tecnico: la llamada propuesta se rechaza como error: [{"name":"create_ticket","status":"error"}]
+OK     tecnico: el modelo recibe el error de la herramienta
+OK     tecnico: no se creo ningun ticket en PostgreSQL: tickets encontrados: 0
+
+TODAS LAS PRUEBAS DE INTEGRACIÓN PASARON
+
+Conversaciones temporales eliminadas.

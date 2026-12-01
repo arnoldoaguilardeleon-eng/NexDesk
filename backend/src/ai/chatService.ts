@@ -116,6 +116,7 @@ function getAvailableTools(
     "get_my_account",
     "list_tickets",
     "create_ticket",
+    "get_conversation_history",
   ]);
 
   return tools.filter((tool) => {
