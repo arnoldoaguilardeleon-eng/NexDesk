@@ -6,6 +6,7 @@ import { pool } from "./database/pg.js";
 import { connectMongo, pingMongo } from "./database/mongo.js";
 import meRoutes from "./routes/me.js";
 import ticketRoutes from "./routes/tickets.js";
+import chatRoutes from "./routes/chat.js";
 import internalRoutes from "./routes/internal.js";
 
 const app = express();
@@ -23,6 +24,7 @@ app.get("/health", async (_req, res) => {
 
 app.use(meRoutes);
 app.use(ticketRoutes);
+app.use("/chat", chatRoutes);
 app.use("/internal", internalRoutes);
 
 async function start() {

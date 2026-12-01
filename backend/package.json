@@ -6,13 +6,15 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "test:mcp": "tsx scripts/test-mcp-client.ts",
-    "test:mcp:resilience": "tsx scripts/test-mcp-resilience.ts"
+    "test:mcp:resilience": "tsx scripts/test-mcp-resilience.ts",
+    "test:chat:integration": "tsx scripts/test-chat-integration.ts"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@google/genai": "^3.6.1",
     "@modelcontextprotocol/client": "2.4.0",
     "@supabase/supabase-js": "^2.119.2",
     "cors": "^2.8.6",
