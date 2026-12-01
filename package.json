@@ -1,0 +1,8 @@
+{
+  "name": "nexdesk",
+  "private": true,
+  "description": "NexDesk: plataforma Help Desk multiempresa (backend, servidor MCP y frontend)",
+  "scripts": {
+    "dev": "node scripts/dev.mjs"
+  }
+}
