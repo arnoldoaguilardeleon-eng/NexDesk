@@ -239,7 +239,7 @@ El secreto de firma proporcionado por Stripe CLI debe configurarse en `STRIPE_WE
 
 **Nota:** esta integración corresponde exclusivamente al entorno de pruebas de Stripe. No representa cobros reales ni un despliegue productivo.
 
-La evidencia de las pruebas manuales está pendiente de documentarse en `docs/evidence/stripe-tests.md`.
+Las pruebas manuales se documentan en [docs/evidence/stripe-tests.md](docs/evidence/stripe-tests.md); no incluyen pruebas automatizadas ni pagos reales.
 
 ## 10. Pruebas y evidencias
 
@@ -255,6 +255,7 @@ Las pruebas realizadas y sus resultados documentados se encuentran en `docs/evid
 | `mcp-server-probe.md`             | Sondeo del servidor MCP.                         |
 | `mcp-tools-tests.md`              | Pruebas de herramientas MCP.                     |
 | `mcp-client-tests.md`             | Pruebas del cliente MCP.                         |
+| `stripe-tests.md`                 | Pruebas manuales de Stripe en modo de prueba.    |
 | `chat-integration-tests.md`       | Pruebas de integración del chat.                 |
 
 Scripts de prueba disponibles:
@@ -285,7 +286,7 @@ La integración de Stripe permite crear y sincronizar suscripciones. Los límite
 - La tabla `ticket_comments` existe, pero no implica que todo el flujo de comentarios esté implementado.
 - No se soportan usuarios con múltiples organizaciones.
 - La integración de Gemini se ha probado manualmente; esto no equivale a una batería automatizada de pruebas contra el proveedor.
-- Stripe está configurado en modo de prueba, no mediante cobros reales, y su evidencia de pruebas está pendiente de documentarse.
+- Stripe está configurado en modo de prueba, no mediante cobros reales, y solo se probó de forma manual; faltan pruebas de firma inválida, evento repetido, pago fallido y cancelación.
 
 ## 13. Documentación académica
 

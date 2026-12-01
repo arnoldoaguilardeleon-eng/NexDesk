@@ -16,15 +16,15 @@ Este documento describe el **estado real** del proyecto. Una funcionalidad solo 
 |---|---|---|
 | Autenticación y roles con autorización en servidor | Hecho y probado | [auth-tests.md](evidence/auth-tests.md) |
 | PostgreSQL conectado y usado | Hecho y probado | [tickets-tests.md](evidence/tickets-tests.md) |
-| MongoDB conectado y usado | Hecho y probado (con script, endpoints internos y la herramienta `get_conversation_history`; aún no desde el chat) | [mongodb-tests.md](evidence/mongodb-tests.md), [internal-conversations-tests.md](evidence/internal-conversations-tests.md), [mcp-tools-tests.md](evidence/mcp-tools-tests.md) |
+| MongoDB conectado y usado | Hecho y probado (con script, endpoints internos, la herramienta `get_conversation_history` y el chat con Gemini) | [mongodb-tests.md](evidence/mongodb-tests.md), [internal-conversations-tests.md](evidence/internal-conversations-tests.md), [mcp-tools-tests.md](evidence/mcp-tools-tests.md), [chat-integration-tests.md](evidence/chat-integration-tests.md) |
 | Tickets con reglas por rol y aislamiento por organización | Hecho y probado | [tickets-tests.md](evidence/tickets-tests.md) |
 | Capa interna para MCP: token interno firmado y endpoints internos (cuenta, tickets, conversaciones) | Hecho y probado (11 pruebas de token y tickets, 11 de conversaciones) | [internal-endpoints-tests.md](evidence/internal-endpoints-tests.md), [internal-conversations-tests.md](evidence/internal-conversations-tests.md) |
 | Servidor MCP con 4 herramientas (cuenta, crear y listar tickets, historial de conversaciones), descubiertas e invocadas con un cliente MCP de prueba y probadas con los 3 roles, sin IA | Hecho y probado | [mcp-server-probe.md](evidence/mcp-server-probe.md), [mcp-tools-tests.md](evidence/mcp-tools-tests.md), [MCP-TOOLS.md](MCP-TOOLS.md) |
 | Cliente MCP dentro del backend (lo usará el chat), probado con los 3 roles, con el backend apagado y con el token vencido, sin IA | Hecho y probado | [mcp-client-tests.md](evidence/mcp-client-tests.md) |
 | Bucle de Function Calling del chat (el modelo propone herramientas; el backend las valida y ejecuta), con proveedor falso, sin IA real | Hecho y probado (commit `9a1c524`; 29 comprobaciones, 0 fallos) | [chat-loop-output.txt](evidence/chat-loop-output.txt), [test-chat-loop.ts](../backend/scripts/test-chat-loop.ts) |
 | Primer flujo del chatbot con IA real (Gemini + MCP + MongoDB, con un usuario autenticado) | Hecho y probado: pruebas automatizadas con IA simulada y pruebas manuales con Gemini | [chat-integration-tests.md](evidence/chat-integration-tests.md) |
-| Pago en modo de prueba (Stripe) | Pendiente | |
-| README inicial | Pendiente | |
+| Pago en modo de prueba (Stripe): Checkout, webhook con firma verificada y sincronización de `subscriptions` y `payments` | Hecho y probado manualmente en modo de prueba (sin pruebas automatizadas; no se conservó la salida de la terminal, ver el documento) | [stripe-tests.md](evidence/stripe-tests.md) |
+| README | Hecho | [README.md](../README.md) |
 
 ---
 
@@ -55,9 +55,9 @@ Estado actual de la implementación: están hechos crear tickets (solo `employee
 | `organization_members` | Relación usuario-organización con rol (`employee`, `technician`, `admin`); PK `(organization_id, user_id)` | En uso |
 | `tickets` | Tickets de soporte (estado, prioridad, categoría, reportado por, asignado a) | En uso |
 | `ticket_comments` | Comentarios de un ticket | Creada, sin rutas todavía |
-| `subscriptions` | Plan de la organización (`free` o `pro`), una por organización | Creada; la usará Stripe |
-| `payments` | Eventos de pago; `stripe_event_id` único para evitar procesar un webhook dos veces | Creada; la usará Stripe |
-| `chat_usage_daily` | Mensajes de chat por usuario, organización y día (límites del plan) | Creada, sin uso todavía |
+| `subscriptions` | Plan de la organización (`free` o `pro`), una por organización | En uso (la escribe el webhook de Stripe y la lee `/billing/status`) |
+| `payments` | Eventos de pago; `stripe_event_id` único para evitar procesar un webhook dos veces | En uso (la escribe el webhook de Stripe) |
+| `chat_usage_daily` | Mensajes de chat por usuario, organización y día (límites del plan) | Creada; solo se lee (consulta de cuenta), todavía no se escribe |
 
 **Relaciones principales:** una organización tiene muchos miembros y tickets; un ticket pertenece a una organización, lo reporta un usuario (`reported_by`) y puede estar asignado a otro (`assigned_to`); un ticket tiene muchos comentarios; una organización tiene una suscripción y muchos pagos.
 
@@ -72,7 +72,7 @@ Archivos: `backend/database/schema.sql` (referencia), `backend/database/migratio
 | Colección | Campos |
 |---|---|
 | `conversations` | `_id`, `user_id`, `organization_id`, `title`, `created_at`, `updated_at` |
-| `messages` | `_id`, `conversation_id`, `user_id`, `organization_id`, `ticket_id` (opcional), `role` (`user`, `assistant` o `tool`), `content`, `created_at` |
+| `messages` | `_id`, `conversation_id`, `user_id`, `organization_id`, `ticket_id` (opcional), `role` (`user`, `assistant` o `tool`), `content`, `created_at`; campos opcionales para las herramientas: `tool_calls`, `tool_call_id`, `tool_name`, `tool_status`, `provider` y `provider_data` (turno original del proveedor, con sus firmas) |
 
 **Índices** (se crean al arrancar el backend): en `conversations`, `{ user_id, organization_id, updated_at: -1 }`; en `messages`, `{ conversation_id, created_at }` y `{ user_id, created_at: -1 }`.
 
@@ -157,6 +157,19 @@ npm run test:mcp:resilience -- --expiry
 
 La segunda línea crea un ticket real como empleado (ejecutarla una sola vez). La prueba `--expiry` tarda unos 70 s. Para `--backend-down`, apaga antes el backend (deja encendido el servidor MCP) y ejecuta `npm run test:mcp:resilience -- --backend-down`. Los scripts toman la identidad de `empleado@test.com`, `tecnico@test.com` y `admin@test.com` desde PostgreSQL; no se pegan tokens. Evidencia: [mcp-client-tests.md](evidence/mcp-client-tests.md).
 
+**7. Chat con IA.** Requiere `AI_PROVIDER=gemini` y `AI_API_KEY` (clave de Gemini) en `backend/.env`. Pruebas, desde `backend/`:
+
+```bash
+npx tsx scripts/test-chat-loop.ts
+npm run test:chat:integration
+```
+
+La primera usa un proveedor falso y no necesita Gemini. La segunda usa IA simulada y verifica el chat completo, incluidos los roles no autorizados. La prueba manual con Gemini consume la cuota gratuita y se describe en [chat-integration-tests.md](evidence/chat-integration-tests.md).
+
+**8. Stripe (modo de prueba).** Requiere `STRIPE_SECRET_KEY` (clave `sk_test_`), `STRIPE_PRO_PRICE_ID` (precio de 199 MXN mensuales), `STRIPE_WEBHOOK_SECRET` (el `whsec_` que muestra Stripe CLI) y Stripe CLI. El procedimiento completo está en [stripe-tests.md](evidence/stripe-tests.md).
+
+**9. Todo junto.** Con las dependencias instaladas en `backend/`, `mcp-server/` y `frontend/`, `npm run dev` desde la raíz del repositorio inicia el backend, el servidor MCP y el frontend.
+
 ---
 
 ## 5. Herramientas MCP
@@ -186,13 +199,23 @@ El chat (`/chat`) ya usa este cliente; ver la sección 6.
 
 - **Contrato neutral de proveedor** (`backend/src/ai/types.ts`): el chat solo conoce `ToolSpec`, `ToolCall`, `ChatMessage` y `AiProvider`; cada proveedor (Gemini, uno falso para pruebas) se traduce a este formato. Los errores del proveedor se clasifican (`rate_limit`, `unavailable`, `auth`, `bad_request`, `invalid_response`) para responder con un mensaje claro sin filtrar detalles.
 - **Bucle de Function Calling** (`backend/src/ai/loop.ts`): el modelo solo propone herramientas; el backend decide. Controles: solo se ejecutan herramientas de la lista permitida para el rol; los argumentos deben ser un objeto; máximo 3 llamadas por paso, 4 iteraciones por mensaje del usuario y 30 s por llamada al modelo; los resultados se truncan a 8000 caracteres; una excepción de la herramienta llega al modelo como un error genérico, sin detalles internos; el historial enviado al modelo es una copia. Si el modelo falla después de ejecutar herramientas, se conserva un turno parcial que termina en un mensaje del asistente indicando qué acciones sí se realizaron.
-- **Script de prueba** (`backend/scripts/test-chat-loop.ts`, con proveedor y herramientas falsos, sin bases de datos): cubre flujo normal, herramienta no permitida, argumentos inválidos, límite de llamadas por paso, corte por iteraciones, truncado de resultados, fallos del proveedor con y sin turno parcial y respuesta vacía. Se ejecuta desde `backend/` con `npx tsx scripts/test-chat-loop.ts` y debe terminar con `TODAS LAS PRUEBAS PASARON`. Falta guardar su salida como evidencia.
+- **Script de prueba** (`backend/scripts/test-chat-loop.ts`, con proveedor y herramientas falsos, sin bases de datos): cubre flujo normal, herramienta no permitida, argumentos inválidos, límite de llamadas por paso, corte por iteraciones, truncado de resultados, fallos del proveedor con y sin turno parcial y respuesta vacía. Se ejecuta desde `backend/` con `npx tsx scripts/test-chat-loop.ts` y debe terminar con `TODAS LAS PRUEBAS PASARON`. Su salida está guardada en [chat-loop-output.txt](evidence/chat-loop-output.txt).
 
-**Hecho después (commits `a586641` y `f967a68`):** adaptador de Gemini (`backend/src/ai/gemini.ts`), servicio `chatService.ts` y ruta `/chat`. El turno original del modelo, con sus firmas de razonamiento, se guarda y se reenvía. Las cuatro herramientas MCP se ofrecen al modelo según el rol (`create_ticket` solo al empleado); el backend revalida cada llamada. **Pendiente:** aplicar los límites de uso (`chat_usage_daily` se lee, pero todavía no se escribe).
+**Hecho después (commits `a586641` y `f967a68`):** adaptador de Gemini (`backend/src/ai/gemini.ts`), servicio `chatService.ts` y ruta `/chat`. El turno original del modelo, con sus firmas de razonamiento, se guarda y se reenvía. Las cuatro herramientas MCP se ofrecen al modelo según el rol (`create_ticket` solo al empleado); el backend revalida cada llamada. Un mensaje del usuario puede tener hasta 10,000 caracteres y el modelo por defecto es `gemini-3.5-flash-lite` (configurable con `AI_MODEL`). **Pendiente:** aplicar los límites de uso (`chat_usage_daily` se lee, pero todavía no se escribe).
 
 ## 7. Pagos (Stripe, modo de prueba)
 
-**Pendiente.** Flujo previsto: Checkout Session, webhook con firma verificada y actualización de `subscriptions`.
+**Estado: implementado y probado manualmente en modo de prueba** (evidencia en [stripe-tests.md](evidence/stripe-tests.md)). Suscripción Pro de 199 MXN mensuales con Stripe Checkout.
+
+| Ruta | Función |
+|---|---|
+| `GET /billing/status` | Plan y estado de la suscripción de la organización. |
+| `POST /billing/checkout` | Crea la sesión de Checkout; solo `admin`. Exige clave `sk_test_` y valida que el precio sea de 199 MXN mensuales. |
+| `POST /stripe/webhook` | Verifica la firma con el cuerpo original, rechaza eventos de modo real y sincroniza `subscriptions` y `payments`. |
+
+Eventos procesados: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.created`, `updated` y `deleted`, `invoice.paid` e `invoice.payment_failed`. El registro de pagos usa `stripe_event_id` único con `ON CONFLICT DO NOTHING` para no procesar dos veces el mismo evento. El frontend muestra el estado del plan y un botón de pago.
+
+**Probado manualmente (30 nov 2026):** tres eventos (`checkout.session.completed`, `customer.subscription.created` e `invoice.paid`) con HTTP 200; la organización Demo Corp quedó con `pro` y `active`; se registró un pago `succeeded` de 19900 centavos; el frontend mostró «Plan Pro activo». **No probado:** firma inválida, evento repetido, pago fallido, cancelación y permisos de la ruta de Checkout (lista completa en [stripe-tests.md](evidence/stripe-tests.md)). Los límites de los planes todavía no se aplican.
 
 ---
 
@@ -211,20 +234,25 @@ El Avance 1 ya fue entregado y no se modifica. Diferencias de implementación:
 | SDK de MCP | Servidor TypeScript | SDK v2 oficial con versiones exactas (`server` 2.4.0, `client` 2.4.0, `node` 2.1.2, `express` 2.0.2); servidor sin estado, un servidor MCP por petición |
 | Cliente MCP | Dentro del backend; invoca las herramientas adjuntando un token interno firmado | Igual, con un cliente por usuario y por petición; `authProvider.token()` firma un token nuevo antes de cada petición HTTP, para no enviar uno vencido |
 | Respuesta de tickets a la IA | Sin especificar | Solo campos útiles: sin `reported_by`, `organization_id` ni `assigned_to` (se indica `assigned` verdadero o falso) y descripción recortada a 300 caracteres en listados |
+| Mensajes de MongoDB | `role`, `content`, `ticket_id` | Campos opcionales para function calling (`tool_calls`, `tool_call_id`, `tool_name`, `tool_status`) y para reenviar el turno original del proveedor (`provider`, `provider_data`) |
+| Proveedor de IA | Gemini llamado desde el backend | Interfaz neutral `AiProvider` (`backend/src/ai/types.ts`); Gemini es un adaptador y el resto del chat no depende de su SDK |
+| Herramientas ofrecidas al modelo | Las herramientas MCP | Las cuatro herramientas, filtradas por rol: `create_ticket` solo se ofrece al empleado; el backend revalida cada llamada |
+| Pagos | Stripe Checkout y webhooks | Solo modo de prueba: el backend rechaza claves que no sean `sk_test_` y eventos de modo real; el precio se valida (199 MXN mensuales) antes de crear la sesión |
 
-Se agregarán aquí los cambios que surjan al implementar el chat, los pagos y el resto de herramientas.
+Se agregarán aquí los cambios que surjan al implementar el resto de las herramientas y los límites de uso.
 
 ## 9. Limitaciones conocidas
 
 - La autenticación toma la primera organización del usuario (válido para el MVP; no soporta varias).
 - Los límites de los planes (tickets al mes y mensajes al día) todavía no se aplican en el backend.
-- `ticket_comments`, `subscriptions`, `payments` y `chat_usage_daily` existen pero aún no tienen rutas ni lógica.
+- `ticket_comments` existe pero aún no tiene rutas ni lógica, y `chat_usage_daily` solo se lee. `subscriptions` y `payments` las usa Stripe, pero tener `plan = pro` no cambia hoy ninguna cuota.
+- Stripe solo se probó de forma manual y en modo de prueba, y no se conservó la salida de la terminal (ver [stripe-tests.md](evidence/stripe-tests.md)). Faltan pruebas de firma inválida, evento repetido, pago fallido, cancelación y permisos de la ruta de Checkout. No hay pagos reales ni pruebas automatizadas.
 - El backend solo tiene el script `dev`; faltan `build` y `start` para el despliegue.
 - No hay despliegue (el Avance 2 no lo exige).
 - El token interno no es de un solo uso (sin `jti`) y usa HS256 con un secreto compartido. Mejoras para producción: `jti` de un solo uso y clave asimétrica (EdDSA o RS256).
 - El chat con Gemini real solo se probó de forma manual: no hay pruebas automatizadas contra Gemini para no gastar la cuota gratuita.
 - La cuota gratuita de Gemini (60 solicitudes al día en este proyecto) es compartida por todos los usuarios, y cada vuelta de herramientas consume una solicitud; el límite de mensajes por plan aún no se aplica.
-- El frontend (React + TypeScript + Vite) tiene inicio de sesión y chat; aún no tiene vista de tickets.
+- El frontend (React + TypeScript + Vite) tiene inicio de sesión, chat y el estado del plan con el botón de pago; aún no tiene vista de tickets.
 - El backend apagado y el vencimiento del token se probaron con una sola herramienta (`get_my_account`) y un solo usuario; el comportamiento con varias herramientas encadenadas en una conversación se probará con el chat.
 - El servidor MCP escucha solo en `127.0.0.1` y tiene únicamente scripts de desarrollo; para el despliegue faltan `build`, `start` y la configuración de host.
 
@@ -239,5 +267,8 @@ Se agregarán aquí los cambios que surjan al implementar el chat, los pagos y e
 | 29 nov 2026 | Etapa 3: servidor MCP mínimo en el puerto 4000 con SDK v2, validación del token interno y cliente de prueba (commit `1a3971a`) | [mcp-server-probe](evidence/mcp-server-probe.md) |
 | 29 nov 2026 | Etapa 5: 4 herramientas MCP (`get_my_account`, `create_ticket`, `list_tickets`, `get_conversation_history`) probadas con los 3 roles sin IA, y documentación de herramientas (commit `5b8e3b5`) | [mcp-tools-tests](evidence/mcp-tools-tests.md), [MCP-TOOLS](MCP-TOOLS.md) |
 | 29 nov 2026 | Etapa 6: cliente MCP dentro del backend (`withMcpClient`, token interno firmado antes de cada petición) y pruebas sin IA: 4 herramientas con los 3 roles, backend apagado y token vencido (commits `0487b27`, `c016567`, `615aa4a`, `2e88b00` y evidencia `d0dd0d8`) | [mcp-client-tests](evidence/mcp-client-tests.md) |
-| 30 nov 2026 | Etapa 7.3a: contrato neutral de proveedor de IA y bucle de Function Calling con límites, validación y turno parcial, con script de prueba sin IA real (commit `9a1c524`). Se inicializó el frontend con Vite (React + TypeScript) | [test-chat-loop.ts](../backend/scripts/test-chat-loop.ts) (evidencia pendiente) |
+| 30 nov 2026 | Etapa 7.3a: contrato neutral de proveedor de IA y bucle de Function Calling con límites, validación y turno parcial, con script de prueba sin IA real (commit `9a1c524`). Se inicializó el frontend con Vite (React + TypeScript) | [test-chat-loop.ts](../backend/scripts/test-chat-loop.ts), [chat-loop-output.txt](evidence/chat-loop-output.txt) |
 | 30 nov 2026 | Etapa 7.4: chat con Gemini y las 4 herramientas MCP; `get_conversation_history` se ofrece al modelo; prueba automatizada de roles no autorizados | [chat-integration-tests](evidence/chat-integration-tests.md) |
+| 30 nov 2026 | Lanzador único: `npm run dev` desde la raíz inicia backend, servidor MCP y frontend (commit `e853781`) | [README.md](../README.md) |
+| 30 nov 2026 | Integración de Stripe en modo de prueba: Checkout para administradores, webhook con firma verificada, sincronización de `subscriptions` y `payments` y estado del plan en el frontend (commit `84aa0f9`). Probado manualmente con Stripe CLI | [stripe-tests.md](evidence/stripe-tests.md) |
+| 1 dic 2026 | README completo del proyecto (commit `e8e655a`) y actualización de este documento | [README.md](../README.md) |
