@@ -1,0 +1,38 @@
+== flujo normal ==
+OK     respuesta de solo texto
+OK     devuelve solo el mensaje del asistente
+OK     el proveedor recibe un historial copiado, no el original
+OK     el proveedor recibe el sistema y las herramientas
+OK     ejecuta la herramienta propuesta
+OK     mensajes del turno: asistente(llamada) -> herramienta -> asistente: assistant -> tool -> assistant
+OK     la 2ª llamada ve el resultado como último mensaje
+OK     conserva el turno del proveedor intacto (firmas) al reenviar
+OK     el resultado enlaza con su llamada
+OK     registra las herramientas usadas
+OK     un error de herramienta llega al modelo y el turno continúa
+
+== validación: el modelo propone, el backend decide ==
+OK     herramienta fuera de la lista NO se ejecuta
+OK     el modelo recibe un error claro y puede corregirse
+OK     argumentos que no son un objeto no se ejecutan
+OK     máximo 3 llamadas por paso; las demás se rechazan: ok,ok,ok,error,error
+OK     cada llamada recibe su resultado, en orden y con su id
+
+== límites ==
+OK     un modelo que pide herramientas sin parar se corta: 3 llamadas al modelo
+OK     tras cortar, el último mensaje es del asistente: 7 mensajes
+OK     devuelve un mensaje claro al usuario
+OK     resultados enormes se truncan: 121 caracteres
+OK     rechaza un historial que termina en 'assistant'
+OK     rechaza un historial vacío
+
+== fallos ==
+OK     una excepción de la herramienta se convierte en error del turno
+OK     el modelo NO ve el detalle interno de la excepción: La herramienta no está disponible por ahora.
+OK     fallo del proveedor sin herramientas: no queda nada que guardar
+OK     fallo después de ejecutar una herramienta: se conserva lo ocurrido: assistant -> tool -> assistant
+OK     el turno parcial termina en el asistente y dice qué se hizo
+OK     el error original sigue disponible para el llamador
+OK     respuesta vacía del modelo se trata como respuesta inválida
+
+TODAS LAS PRUEBAS PASARON
