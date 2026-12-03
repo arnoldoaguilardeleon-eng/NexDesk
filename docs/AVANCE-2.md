@@ -34,9 +34,9 @@ Todos los permisos se validan en el backend; ni el frontend ni la IA autorizan o
 
 | Rol | Puede |
 |---|---|
-| `employee` | Crear tickets, consultar únicamente los propios y comentar. No cambia estados, no cierra ni asigna. |
-| `technician` | Consultar únicamente los tickets asignados a él, comentar y actualizar su estado. No ve tickets sin asignar ni asigna. |
-| `admin` | Consultar todos los tickets de su organización, asignarlos, comentar y cambiar estados. |
+| `employee` | Crear tickets, consultar únicamente los propios y comentar *(comentar: pendiente)*. No cambia estados, no cierra ni asigna. |
+| `technician` | Consultar únicamente los tickets asignados a él, comentar y actualizar su estado *(comentar y actualizar el estado: pendientes)*. No ve tickets sin asignar ni asigna. |
+| `admin` | Consultar todos los tickets de su organización, asignarlos, comentar y cambiar estados *(asignar, comentar y cambiar estados: pendientes)*. |
 
 Estado actual de la implementación: están hechos crear tickets (solo `employee`; admin y técnico reciben 403), listar y consultar el detalle con la visibilidad de la tabla. Comentar, cambiar estado y asignar aún no están implementados.
 
@@ -84,7 +84,7 @@ PostgreSQL es la fuente de verdad y MongoDB referencia sus identificadores (`use
 
 ## 4. Cómo reproducir lo que existe hoy
 
-Requisitos: Node.js 20 o superior (probado con v24.19.0), una cuenta de Supabase y un cluster de MongoDB Atlas.
+Requisitos: Node.js 20 o superior (probado con v24.19.0), una cuenta de Supabase y un cluster de MongoDB Atlas. Para el chat con IA hace falta además una clave de la API de Gemini y, para los pagos, una cuenta de Stripe en modo de prueba y Stripe CLI.
 
 **1. Variables de entorno.** Desde la raíz del repo:
 
@@ -92,7 +92,7 @@ Requisitos: Node.js 20 o superior (probado con v24.19.0), una cuenta de Supabase
 cp .env.example backend/.env
 ```
 
-Completa en `backend/.env` (nunca se sube al repositorio): `PORT`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `DATABASE_URL`, `FRONTEND_ORIGIN` y `MONGODB_URI` (opcional `MONGODB_DB`, por defecto `nexdesk`). Desde la etapa 2 el backend exige también `MCP_INTERNAL_JWT_SECRET` (mínimo 32 caracteres; se genera con `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`). Desde la etapa 6 exige además `MCP_SERVER_URL` (por ejemplo `http://127.0.0.1:4000`: el servidor MCP escucha solo en 127.0.0.1). Pon `MONGODB_URI` entre comillas dobles: el `&` de la URI rompe `source .env` en Bash. Las demás variables de `.env.example` se usarán en etapas posteriores.
+Completa en `backend/.env` (nunca se sube al repositorio): `PORT`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `DATABASE_URL`, `FRONTEND_ORIGIN` y `MONGODB_URI` (opcional `MONGODB_DB`, por defecto `nexdesk`). Desde la etapa 2 el backend exige también `MCP_INTERNAL_JWT_SECRET` (mínimo 32 caracteres; se genera con `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`). Desde la etapa 6 exige además `MCP_SERVER_URL` (por ejemplo `http://127.0.0.1:4000`: el servidor MCP escucha solo en 127.0.0.1). Pon `MONGODB_URI` entre comillas dobles: el `&` de la URI rompe `source .env` en Bash. Las variables `AI_*` (chat con Gemini) y `STRIPE_*` (pagos) se describen en los pasos 7 y 8 y en el [README](../README.md); sin ellas el backend arranca, pero el chat real y los pagos responden con error.
 
 **2. Esquema y datos de prueba.** Ejecuta `backend/database/schema.sql` en el editor SQL de Supabase y crea los tres usuarios de prueba (`admin@test.com`, `tecnico@test.com`, `empleado@test.com`) con su membresía en "Demo Corp". Luego carga los datos semilla, desde `backend/`:
 
@@ -168,7 +168,7 @@ La primera usa un proveedor falso y no necesita Gemini. La segunda usa IA simula
 
 **8. Stripe (modo de prueba).** Requiere `STRIPE_SECRET_KEY` (clave `sk_test_`), `STRIPE_PRO_PRICE_ID` (precio de 199 MXN mensuales), `STRIPE_WEBHOOK_SECRET` (el `whsec_` que muestra Stripe CLI) y Stripe CLI. El procedimiento completo está en [stripe-tests.md](evidence/stripe-tests.md). Las pruebas de rechazo se ejecutan, con el backend en marcha, con `npx tsx scripts/test-stripe-webhook.ts` desde `backend/` (sección 6 de ese documento).
 
-**9. Todo junto.** Con las dependencias instaladas en `backend/`, `mcp-server/` y `frontend/`, `npm run dev` desde la raíz del repositorio inicia el backend, el servidor MCP y el frontend.
+**9. Todo junto.** Crea `frontend/.env` con `VITE_API_URL`, `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` (ver el [README](../README.md)). Con las dependencias instaladas en `backend/`, `mcp-server/` y `frontend/`, `npm run dev` desde la raíz del repositorio inicia el backend, el servidor MCP y el frontend.
 
 ---
 
@@ -193,7 +193,7 @@ El chat (`/chat`) ya usa este cliente; ver la sección 6.
 
 ## 6. Chatbot con IA
 
-**Estado: funcional de extremo a extremo con Gemini** (pruebas en [chat-integration-tests.md](evidence/chat-integration-tests.md)); faltan los límites de uso por plan. Proveedor elegido: Gemini (API de Google, nivel gratuito, sin costo para el proyecto), llamado desde el backend detrás de una interfaz propia (`AI_PROVIDER` y `AI_API_KEY`; la clave vive solo en el backend). Flujo previsto: el backend valida identidad y rol, genera el token interno, descubre las herramientas con el cliente MCP, las ofrece al modelo, ejecuta las que pida (siempre vía MCP) y guarda la conversación en MongoDB.
+**Estado: funcional de extremo a extremo con Gemini** (pruebas en [chat-integration-tests.md](evidence/chat-integration-tests.md)); faltan los límites de uso por plan. Proveedor elegido: Gemini (API de Google, nivel gratuito, sin costo para el proyecto), llamado desde el backend detrás de una interfaz propia (`AI_PROVIDER` y `AI_API_KEY`; la clave vive solo en el backend). Flujo implementado: el backend valida identidad y rol, genera el token interno, descubre las herramientas con el cliente MCP, las ofrece al modelo, ejecuta las que pida (siempre vía MCP) y guarda la conversación en MongoDB.
 
 **Hecho en el repositorio (etapa 7.3a, commit `9a1c524`, sin IA real):**
 
@@ -201,7 +201,7 @@ El chat (`/chat`) ya usa este cliente; ver la sección 6.
 - **Bucle de Function Calling** (`backend/src/ai/loop.ts`): el modelo solo propone herramientas; el backend decide. Controles: solo se ejecutan herramientas de la lista permitida para el rol; los argumentos deben ser un objeto; máximo 3 llamadas por paso, 4 iteraciones por mensaje del usuario y 30 s por llamada al modelo; los resultados se truncan a 8000 caracteres; una excepción de la herramienta llega al modelo como un error genérico, sin detalles internos; el historial enviado al modelo es una copia. Si el modelo falla después de ejecutar herramientas, se conserva un turno parcial que termina en un mensaje del asistente indicando qué acciones sí se realizaron.
 - **Script de prueba** (`backend/scripts/test-chat-loop.ts`, con proveedor y herramientas falsos, sin bases de datos): cubre flujo normal, herramienta no permitida, argumentos inválidos, límite de llamadas por paso, corte por iteraciones, truncado de resultados, fallos del proveedor con y sin turno parcial y respuesta vacía. Se ejecuta desde `backend/` con `npx tsx scripts/test-chat-loop.ts` y debe terminar con `TODAS LAS PRUEBAS PASARON`. Su salida está guardada en [chat-loop-output.txt](evidence/chat-loop-output.txt).
 
-**Hecho después (commits `a586641` y `f967a68`):** adaptador de Gemini (`backend/src/ai/gemini.ts`), servicio `chatService.ts` y ruta `/chat`. El turno original del modelo, con sus firmas de razonamiento, se guarda y se reenvía. Las cuatro herramientas MCP se ofrecen al modelo según el rol (`create_ticket` solo al empleado); el backend revalida cada llamada. Un mensaje del usuario puede tener hasta 10,000 caracteres y el modelo por defecto es `gemini-3.5-flash-lite` (configurable con `AI_MODEL`). **Pendiente:** aplicar los límites de uso (`chat_usage_daily` se lee, pero todavía no se escribe).
+**Hecho después (commits `a586641` y `f967a68`):** adaptador de Gemini (`backend/src/ai/gemini.ts`), servicio `chatService.ts` y ruta `/chat`. El turno original del modelo, con sus firmas de razonamiento, se guarda y se reenvía. Las cuatro herramientas MCP se ofrecen al modelo según el rol (`create_ticket` solo al empleado); el backend revalida cada llamada. Un mensaje del usuario puede tener hasta 10,000 caracteres y el modelo por defecto es `gemini-3.5-flash-lite` (configurable con `AI_MODEL`). El límite de 30 s por llamada se pasa al SDK de Gemini como `abortSignal` (corregido el 2 dic: antes el adaptador ignoraba la señal); no se ha probado con una llamada real que exceda ese límite. **Pendiente:** aplicar los límites de uso (`chat_usage_daily` se lee, pero todavía no se escribe).
 
 ## 7. Pagos (Stripe, modo de prueba)
 

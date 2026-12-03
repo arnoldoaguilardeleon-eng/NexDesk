@@ -17,7 +17,8 @@ function classifyError(error: unknown): AiProviderError {
   if (status === 401 || status === 403 || /api.?key|unauthorized|permission.?denied/i.test(message)) {
     return new AiProviderError("auth", "La autenticación con Gemini falló.");
   }
-  if (status >= 500 || /timeout|fetch failed|network/i.test(message)) {
+  const name = (error as { name?: string } | null)?.name;
+  if (status >= 500 || name === "TimeoutError" || name === "AbortError" || /timeout|fetch failed|network/i.test(message)) {
     return new AiProviderError("unavailable", "Gemini no está disponible temporalmente.");
   }
   return new AiProviderError("bad_request", "Gemini no pudo procesar la solicitud.");
@@ -103,6 +104,8 @@ export class GeminiProvider implements AiProvider {
         config: {
           systemInstruction: input.system,
           temperature: 0.2,
+          // El bucle fija un límite de tiempo por llamada: sin esto, Gemini lo ignoraría.
+          ...(input.signal ? { abortSignal: input.signal } : {}),
           ...(input.tools.length > 0
             ? {
                 tools: [{

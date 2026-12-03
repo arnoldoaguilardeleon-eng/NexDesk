@@ -204,6 +204,17 @@ Este comando inicia los tres servicios en modo de desarrollo: backend, servidor 
 
 El backend dispone de `GET /health` para comprobar el estado de sus conexiones.
 
+### Guía rápida de revisión
+
+Quien revise el proyecto necesita sus propias claves de Supabase, MongoDB Atlas, Gemini y Stripe: el repositorio no incluye credenciales ni contraseñas.
+
+1. Completa los archivos `.env` (sección 6) y ejecuta `npm run dev` desde la raíz. `GET /health` debe responder `{"ok":true,"db":"up","mongo":"up"}`.
+2. Crea el esquema y los tres usuarios de prueba (`admin@test.com`, `tecnico@test.com` y `empleado@test.com`, con la contraseña que definas en Supabase Auth) siguiendo el paso 2 de la sección 4 de [docs/AVANCE-2.md](docs/AVANCE-2.md).
+3. Abre `http://localhost:5173` e inicia sesión con cada usuario.
+4. En el chat prueba «¿Quién soy y cuál es mi rol?» (usa `get_my_account`) y «Muéstrame mis tickets» (usa `list_tickets`). Como empleado, pedir crear un ticket usa `create_ticket` y crea un ticket real; a administradores y técnicos esa herramienta no se les ofrece.
+5. Pruebas automatizadas, desde `backend/`: `npm run test:chat:integration` y `npx tsx scripts/test-chat-loop.ts`. Las demás pruebas y sus salidas están en la tabla de la sección 10.
+6. Pagos: inicia sesión como administrador y activa el plan Pro con la tarjeta de prueba `4242 4242 4242 4242` (requiere Stripe CLI, sección 9).
+
 ## 8. API del chat
 
 Rutas autenticadas del chatbot:
