@@ -23,7 +23,7 @@ Este documento describe el **estado real** del proyecto. Una funcionalidad solo 
 | Cliente MCP dentro del backend (lo usará el chat), probado con los 3 roles, con el backend apagado y con el token vencido, sin IA | Hecho y probado | [mcp-client-tests.md](evidence/mcp-client-tests.md) |
 | Bucle de Function Calling del chat (el modelo propone herramientas; el backend las valida y ejecuta), con proveedor falso, sin IA real | Hecho y probado (commit `9a1c524`; 29 comprobaciones, 0 fallos) | [chat-loop-output.txt](evidence/chat-loop-output.txt), [test-chat-loop.ts](../backend/scripts/test-chat-loop.ts) |
 | Primer flujo del chatbot con IA real (Gemini + MCP + MongoDB, con un usuario autenticado) | Hecho y probado: pruebas automatizadas con IA simulada y pruebas manuales con Gemini | [chat-integration-tests.md](evidence/chat-integration-tests.md) |
-| Pago en modo de prueba (Stripe): Checkout, webhook con firma verificada y sincronización de `subscriptions` y `payments` | Hecho y probado manualmente en modo de prueba (sin pruebas automatizadas; no se conservó la salida de la terminal, ver el documento) | [stripe-tests.md](evidence/stripe-tests.md) |
+| Pago en modo de prueba (Stripe): Checkout, webhook con firma verificada y sincronización de `subscriptions` y `payments` | Hecho y probado manualmente en modo de prueba (no se conservó la salida de la terminal del pago, ver el documento). El 2 dic se añadió un script que verifica los rechazos de firma ausente o inválida, evento de modo real y Checkout sin token | [stripe-tests.md](evidence/stripe-tests.md) |
 | README | Hecho | [README.md](../README.md) |
 
 ---
@@ -166,7 +166,7 @@ npm run test:chat:integration
 
 La primera usa un proveedor falso y no necesita Gemini. La segunda usa IA simulada y verifica el chat completo, incluidos los roles no autorizados. La prueba manual con Gemini consume la cuota gratuita y se describe en [chat-integration-tests.md](evidence/chat-integration-tests.md).
 
-**8. Stripe (modo de prueba).** Requiere `STRIPE_SECRET_KEY` (clave `sk_test_`), `STRIPE_PRO_PRICE_ID` (precio de 199 MXN mensuales), `STRIPE_WEBHOOK_SECRET` (el `whsec_` que muestra Stripe CLI) y Stripe CLI. El procedimiento completo está en [stripe-tests.md](evidence/stripe-tests.md).
+**8. Stripe (modo de prueba).** Requiere `STRIPE_SECRET_KEY` (clave `sk_test_`), `STRIPE_PRO_PRICE_ID` (precio de 199 MXN mensuales), `STRIPE_WEBHOOK_SECRET` (el `whsec_` que muestra Stripe CLI) y Stripe CLI. El procedimiento completo está en [stripe-tests.md](evidence/stripe-tests.md). Las pruebas de rechazo se ejecutan, con el backend en marcha, con `npx tsx scripts/test-stripe-webhook.ts` desde `backend/` (sección 6 de ese documento).
 
 **9. Todo junto.** Con las dependencias instaladas en `backend/`, `mcp-server/` y `frontend/`, `npm run dev` desde la raíz del repositorio inicia el backend, el servidor MCP y el frontend.
 
@@ -215,7 +215,7 @@ El chat (`/chat`) ya usa este cliente; ver la sección 6.
 
 Eventos procesados: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.created`, `updated` y `deleted`, `invoice.paid` e `invoice.payment_failed`. El registro de pagos usa `stripe_event_id` único con `ON CONFLICT DO NOTHING` para no procesar dos veces el mismo evento. El frontend muestra el estado del plan y un botón de pago.
 
-**Probado manualmente (30 nov 2026):** tres eventos (`checkout.session.completed`, `customer.subscription.created` e `invoice.paid`) con HTTP 200; la organización Demo Corp quedó con `pro` y `active`; se registró un pago `succeeded` de 19900 centavos; el frontend mostró «Plan Pro activo». **No probado:** firma inválida, evento repetido, pago fallido, cancelación y permisos de la ruta de Checkout (lista completa en [stripe-tests.md](evidence/stripe-tests.md)). Los límites de los planes todavía no se aplican.
+**Probado manualmente (30 nov 2026):** tres eventos (`checkout.session.completed`, `customer.subscription.created` e `invoice.paid`) con HTTP 200; la organización Demo Corp quedó con `pro` y `active`; se registró un pago `succeeded` de 19900 centavos; el frontend mostró «Plan Pro activo». **Probado con script (2 dic 2026):** firma ausente o inválida (400), evento de modo real (400) y Checkout sin token (401). **No probado:** evento repetido, pago fallido, cancelación y Checkout con empleado o técnico (403); las pruebas de evento repetido y del 403 están en el script, pero se omitieron en esa corrida (lista completa en [stripe-tests.md](evidence/stripe-tests.md)). Los límites de los planes todavía no se aplican.
 
 ---
 
@@ -246,7 +246,7 @@ Se agregarán aquí los cambios que surjan al implementar el resto de las herram
 - La autenticación toma la primera organización del usuario (válido para el MVP; no soporta varias).
 - Los límites de los planes (tickets al mes y mensajes al día) todavía no se aplican en el backend.
 - `ticket_comments` existe pero aún no tiene rutas ni lógica, y `chat_usage_daily` solo se lee. `subscriptions` y `payments` las usa Stripe, pero tener `plan = pro` no cambia hoy ninguna cuota.
-- Stripe solo se probó de forma manual y en modo de prueba, y no se conservó la salida de la terminal (ver [stripe-tests.md](evidence/stripe-tests.md)). Faltan pruebas de firma inválida, evento repetido, pago fallido, cancelación y permisos de la ruta de Checkout. No hay pagos reales ni pruebas automatizadas.
+- Stripe solo se probó de forma manual y en modo de prueba, y no se conservó la salida de la terminal (ver [stripe-tests.md](evidence/stripe-tests.md)). Firma inválida, evento de modo real y Checkout sin token se probaron después con un script (2 dic). Faltan pruebas de evento repetido, pago fallido, cancelación y del 403 de Checkout para empleado y técnico. No hay pagos reales.
 - El backend solo tiene el script `dev`; faltan `build` y `start` para el despliegue.
 - No hay despliegue (el Avance 2 no lo exige).
 - El token interno no es de un solo uso (sin `jti`) y usa HS256 con un secreto compartido. Mejoras para producción: `jti` de un solo uso y clave asimétrica (EdDSA o RS256).
@@ -272,3 +272,4 @@ Se agregarán aquí los cambios que surjan al implementar el resto de las herram
 | 30 nov 2026 | Lanzador único: `npm run dev` desde la raíz inicia backend, servidor MCP y frontend (commit `e853781`) | [README.md](../README.md) |
 | 30 nov 2026 | Integración de Stripe en modo de prueba: Checkout para administradores, webhook con firma verificada, sincronización de `subscriptions` y `payments` y estado del plan en el frontend (commit `84aa0f9`). Probado manualmente con Stripe CLI | [stripe-tests.md](evidence/stripe-tests.md) |
 | 1 dic 2026 | README completo del proyecto (commit `e8e655a`) y actualización de este documento | [README.md](../README.md) |
+| 2 dic 2026 | Evidencia complementaria (posterior a la fecha de entrega): script de pruebas de rechazo de Stripe (firma ausente o inválida, evento de modo real y Checkout sin token). Las pruebas de repetición de evento y del 403 quedaron omitidas en la corrida | [stripe-tests.md](evidence/stripe-tests.md), [stripe-negative-output.txt](evidence/stripe-negative-output.txt) |

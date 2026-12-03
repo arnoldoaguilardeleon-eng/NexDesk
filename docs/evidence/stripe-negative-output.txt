@@ -1,0 +1,17 @@
+Fecha de la prueba: 2026-12-03T02:28:46.806Z
+
+== webhook: firma y modo ==
+OK     sin cabecera de firma se rechaza (400): HTTP 400: Falta la firma o el cuerpo original.
+OK     firma inválida se rechaza (400): HTTP 400: Firma de Stripe inválida.
+OK     evento de modo real con firma válida se rechaza (400): HTTP 400: Este endpoint solo acepta eventos de prueba.
+OK     control: evento de prueba con firma válida se acepta (200): HTTP 200
+
+== /billing/checkout solo para administradores ==
+OK     sin token se rechaza (401): HTTP 401
+OMITIDA empleado@test.com: falta TEST_PASSWORD
+OMITIDA tecnico@test.com: falta TEST_PASSWORD
+
+== idempotencia: el mismo evento firmado dos veces ==
+OMITIDA repetición de evento: pasa el id de un evento invoice.paid (evt_...) como argumento
+
+TODAS LAS PRUEBAS PASARON

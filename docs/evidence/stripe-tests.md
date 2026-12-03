@@ -54,12 +54,39 @@ Conclusión: el flujo Checkout, webhook y sincronización con PostgreSQL funcion
 
 Estos comportamientos están en el código, pero no cuentan con evidencia de pruebas todavía:
 
-- Rechazo de una firma de webhook inválida (400).
+- Rechazo de una firma de webhook inválida (400). *Probado con script el 2 dic 2026: ver la sección 6.*
 - Idempotencia con un evento repetido.
 - `invoice.payment_failed` y el estado `past_due`.
 - Cancelación de la suscripción (`customer.subscription.deleted`).
-- Rechazo de `/billing/checkout` a usuarios que no son administradores y respuesta 409 cuando ya hay Pro activo.
-- Rechazo de eventos de modo real (`livemode`).
+- Rechazo de `/billing/checkout` a usuarios que no son administradores y respuesta 409 cuando ya hay Pro activo. *Sin token se rechaza con 401 (probado con script el 2 dic 2026, sección 6); el 403 para empleado y técnico y el 409 siguen sin probar.*
+- Rechazo de eventos de modo real (`livemode`). *Probado con script el 2 dic 2026: ver la sección 6.*
 - Pruebas automatizadas de extremo a extremo y pagos reales.
 
 Además, los límites de los planes todavía no se aplican en el backend: tener `plan = pro` no cambia hoy ninguna cuota.
+
+## 6. Pruebas de rechazo con script (2 de diciembre de 2026)
+
+Evidencia **posterior** a las pruebas manuales de la sección 4, que no se modifican. Script: `backend/scripts/test-stripe-webhook.ts`. Salida guardada de la corrida: [stripe-negative-output.txt](stripe-negative-output.txt) (2026-12-03T02:28Z, es decir, 2 de diciembre a las 20:28, hora de México).
+
+Con el backend en marcha (con `STRIPE_WEBHOOK_SECRET` y una clave `sk_test_` en `backend/.env`), desde `backend/`:
+
+```bash
+TEST_PASSWORD='contraseña de los usuarios de prueba' npx tsx scripts/test-stripe-webhook.ts [evt_de_un_invoice.paid]
+```
+
+Las comprobaciones que se ejecutaron no escriben en la base de datos ni modifican la suscripción. Los eventos son sintéticos y se firman localmente con el secreto del webhook.
+
+| Comprobación | Resultado |
+|---|---|
+| Sin cabecera de firma | HTTP 400: «Falta la firma o el cuerpo original.» |
+| Firma inválida | HTTP 400: «Firma de Stripe inválida.» |
+| Evento de modo real con firma válida | HTTP 400: «Este endpoint solo acepta eventos de prueba.» |
+| Control: evento de prueba con firma válida | HTTP 200 (el rechazo anterior se debe a la firma, no a un endpoint roto) |
+| `POST /billing/checkout` sin token | HTTP 401 |
+
+**Omitidas en esa corrida (no cuentan como probadas):**
+
+- `POST /billing/checkout` con `empleado@test.com` y `tecnico@test.com` (se espera 403): el script las omite si no recibe la contraseña de los usuarios de prueba.
+- Idempotencia con un evento repetido: el script la omite si no recibe como argumento el id de un `invoice.paid` real.
+
+Siguen sin probar el pago fallido (`invoice.payment_failed`), la cancelación de la suscripción y la respuesta 409 cuando ya hay Pro activo.

@@ -239,7 +239,7 @@ El secreto de firma proporcionado por Stripe CLI debe configurarse en `STRIPE_WE
 
 **Nota:** esta integración corresponde exclusivamente al entorno de pruebas de Stripe. No representa cobros reales ni un despliegue productivo.
 
-Las pruebas manuales se documentan en [docs/evidence/stripe-tests.md](docs/evidence/stripe-tests.md); no incluyen pruebas automatizadas ni pagos reales.
+Las pruebas manuales se documentan en [docs/evidence/stripe-tests.md](docs/evidence/stripe-tests.md); no incluyen pagos reales. El flujo de pago se probó a mano. Los rechazos de firma ausente o inválida, de eventos de modo real y de Checkout sin sesión se verifican con `backend/scripts/test-stripe-webhook.ts` (salida en [docs/evidence/stripe-negative-output.txt](docs/evidence/stripe-negative-output.txt)).
 
 ## 10. Pruebas y evidencias
 
@@ -256,6 +256,7 @@ Las pruebas realizadas y sus resultados documentados se encuentran en `docs/evid
 | `mcp-tools-tests.md`              | Pruebas de herramientas MCP.                     |
 | `mcp-client-tests.md`             | Pruebas del cliente MCP.                         |
 | `stripe-tests.md`                 | Pruebas manuales de Stripe en modo de prueba.    |
+| `stripe-negative-output.txt`      | Salida del script de rechazos de Stripe.         |
 | `chat-integration-tests.md`       | Pruebas de integración del chat.                 |
 
 Scripts de prueba disponibles:
@@ -286,7 +287,7 @@ La integración de Stripe permite crear y sincronizar suscripciones. Los límite
 - La tabla `ticket_comments` existe, pero no implica que todo el flujo de comentarios esté implementado.
 - No se soportan usuarios con múltiples organizaciones.
 - La integración de Gemini se ha probado manualmente; esto no equivale a una batería automatizada de pruebas contra el proveedor.
-- Stripe está configurado en modo de prueba, no mediante cobros reales, y solo se probó de forma manual; faltan pruebas de firma inválida, evento repetido, pago fallido y cancelación.
+- Stripe está configurado en modo de prueba, no mediante cobros reales, y solo se probó de forma manual; faltan pruebas de evento repetido, pago fallido, cancelación y del 403 de Checkout para empleado y técnico.
 
 ## 13. Documentación académica
 
