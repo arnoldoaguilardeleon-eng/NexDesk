@@ -90,3 +90,16 @@ Las comprobaciones que se ejecutaron no escriben en la base de datos ni modifica
 - Idempotencia con un evento repetido: el script la omite si no recibe como argumento el id de un `invoice.paid` real.
 
 Siguen sin probar el pago fallido (`invoice.payment_failed`), la cancelación de la suscripción y la respuesta 409 cuando ya hay Pro activo.
+
+## 7. Corrida completa del script (4 de diciembre de 2026, hora de México)
+
+Salida guardada: [stripe-idempotency-output.txt](stripe-idempotency-output.txt). Sin pruebas omitidas. Esta sección actualiza los pendientes de las secciones 5 y 6.
+
+| Comprobación | Resultado |
+|---|---|
+| `POST /billing/checkout` con empleado y con técnico | HTTP 403 en ambos |
+| El mismo evento `invoice.paid` firmado y enviado dos veces | HTTP 200 y 200; un solo registro en `payments` |
+| Firma ausente o inválida y evento de modo real | HTTP 400 |
+| `POST /billing/checkout` sin token | HTTP 401 |
+
+Siguen sin probar: pago fallido, cancelación de la suscripción y la respuesta 409 con Pro activo.

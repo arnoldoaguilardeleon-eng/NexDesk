@@ -1,0 +1,18 @@
+Fecha de la prueba: 2026-12-05T05:36:44.626Z
+
+== webhook: firma y modo ==
+OK     sin cabecera de firma se rechaza (400): HTTP 400: Falta la firma o el cuerpo original.
+OK     firma inválida se rechaza (400): HTTP 400: Firma de Stripe inválida.
+OK     evento de modo real con firma válida se rechaza (400): HTTP 400: Este endpoint solo acepta eventos de prueba.
+OK     control: evento de prueba con firma válida se acepta (200): HTTP 200
+
+== /billing/checkout solo para administradores ==
+OK     sin token se rechaza (401): HTTP 401
+OK     empleado@test.com no puede crear el Checkout (403): HTTP 403: No tienes permiso para esta operación
+OK     tecnico@test.com no puede crear el Checkout (403): HTTP 403: No tienes permiso para esta operación
+
+== idempotencia: el mismo evento firmado dos veces ==
+OK     el evento se procesa las dos veces sin error (200 y 200): HTTP 200 y 200
+OK     en payments queda exactamente un registro de ese evento: antes 1, después 1
+
+TODAS LAS PRUEBAS PASARON
