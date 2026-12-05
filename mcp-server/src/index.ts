@@ -4,7 +4,7 @@ import { env } from "./config/env.js";
 import { requireInternalToken } from "./server/auth.js";
 import { createServer } from "./server/createServer.js";
 
-const app = createMcpExpressApp();
+const app = createMcpExpressApp({ host: "0.0.0.0" });
 
 app.get("/health", (_req, res) => {
   res.json({ ok: true });
@@ -31,6 +31,6 @@ app.all("/mcp", (_req, res) => {
   res.status(405).json({ error: "Método no permitido" });
 });
 
-app.listen(env.PORT, "127.0.0.1", () => {
-  console.log(`Servidor MCP en http://127.0.0.1:${env.PORT}/mcp`);
+app.listen(env.PORT, "0.0.0.0", () => {
+  console.log(`Servidor MCP escuchando en el puerto ${env.PORT} (/mcp)`);
 });

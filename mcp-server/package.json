@@ -8,7 +8,9 @@
     "dev": "tsx watch --env-file=.env src/index.ts",
     "typecheck": "tsc --noEmit",
     "probe": "tsx --env-file=.env scripts/probe-client.ts",
-    "test:tools": "tsx --env-file=.env scripts/test-tools.ts"
+    "test:tools": "tsx --env-file=.env scripts/test-tools.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/index.js"
   },
   "keywords": [],
   "author": "",
