@@ -246,7 +246,7 @@ Para probar los webhooks localmente se utiliza Stripe CLI:
 stripe listen --forward-to localhost:3000/stripe/webhook
 ```
 
-El secreto de firma proporcionado por Stripe CLI debe configurarse en `STRIPE_WEBHOOK_SECRET` dentro del entorno del backend.
+En local, `STRIPE_WEBHOOK_SECRET` lleva el secreto que imprime Stripe CLI. En el despliegue (Render) lleva el secreto de firma del destino de webhook configurado en el Dashboard de Stripe; son valores distintos.
 
 **Nota:** esta integración corresponde exclusivamente al entorno de pruebas de Stripe. No representa cobros reales ni un despliegue productivo.
 
@@ -268,6 +268,9 @@ Las pruebas realizadas y sus resultados documentados se encuentran en `docs/evid
 | `mcp-client-tests.md`             | Pruebas del cliente MCP.                         |
 | `stripe-tests.md`                 | Pruebas manuales de Stripe en modo de prueba.    |
 | `stripe-negative-output.txt`      | Salida del script de rechazos de Stripe.         |
+| `stripe-idempotency-output.txt`   | Evento repetido (idempotencia) de Stripe.        |
+| `stripe-409-output.txt`           | Checkout con Pro activo (409).                   |
+| `stripe-failure-cancel-output.txt`| Pago fallido y cancelación.                      |
 | `chat-integration-tests.md`       | Pruebas de integración del chat.                 |
 
 Scripts de prueba disponibles:
@@ -290,15 +293,13 @@ La integración de Stripe permite crear y sincronizar suscripciones. Los límite
 
 ## 12. Limitaciones actuales
 
-- El proyecto se encuentra en etapa de desarrollo.
-- No existe todavía un despliegue productivo.
-- `backend` y `mcp-server` no tienen scripts `build` ni `start` para producción.
+- Hay un despliegue de staging (Vercel y Render, plan gratuito, Stripe en modo de prueba); no existe despliegue productivo con cobros reales. Detalles en [docs/AVANCE-3.md](docs/AVANCE-3.md).
+- Render Free se duerme tras unos 15 minutos sin tráfico; la primera petición puede tardar cerca de un minuto.
 - Los límites de consumo de los planes Free y Pro no están completamente implementados.
-- El registro y control completo del consumo mediante `chat_usage_daily` está pendiente.
-- La tabla `ticket_comments` existe, pero no implica que todo el flujo de comentarios esté implementado.
 - No se soportan usuarios con múltiples organizaciones.
-- La integración de Gemini se ha probado manualmente; esto no equivale a una batería automatizada de pruebas contra el proveedor.
-- Stripe está configurado en modo de prueba, no mediante cobros reales, y solo se probó de forma manual; faltan pruebas de evento repetido, pago fallido, cancelación y del 403 de Checkout para empleado y técnico.
+- La integración de Gemini se probó manualmente, no con una batería automatizada.
+- Stripe: en la nube solo se verificó la entrega del webhook (400 con firma inválida y 200 con un evento sintético); el cambio de plan de una organización se probó en local.
+- Pendiente de verificar: el caso del técnico asignado que comenta su ticket y las herramientas de detalle y comentario desde el chat desplegado.
 
 ## 13. Documentación académica
 

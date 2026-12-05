@@ -1,0 +1,82 @@
+# NexDesk: Avance 3
+
+Equipo 04, grupo 8AA. Curso de Programación Lógica y Funcional, Unidad 4.
+
+## 1. Despliegue (staging)
+
+| Componente | Plataforma | URL |
+|---|---|---|
+| Frontend | Vercel (Hobby) | https://nex-desk-wmce.vercel.app |
+| Backend | Render (Free) | https://nexdesk-backend-facr.onrender.com |
+| Servidor MCP | Render (Free) | https://nexdesk-mcp.onrender.com |
+| PostgreSQL / Auth | Supabase | (servicio gestionado) |
+| Conversaciones | MongoDB Atlas | (servicio gestionado) |
+| Pagos | Stripe, modo de prueba | destino de webhook "NexDesk Backend Render" |
+
+Es un entorno de **staging con Stripe en modo de prueba**, no producción con cobros reales. Los servicios gratuitos de Render se duermen tras unos 15 minutos sin tráfico; la primera petición puede tardar cerca de un minuto.
+
+### Configuración de producción
+
+- Backend y MCP: scripts `build` (tsc) y `start` (`node dist/index.js`). Render usa `npm install --include=dev && npm run build` y `npm start`.
+- MCP: escucha en `0.0.0.0` y usa `PORT`. Variables: `BACKEND_URL`, `MCP_INTERNAL_JWT_SECRET`.
+- Backend: `PORT` lo asigna Render. Variables (solo nombres): `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `MONGODB_URI`, `MONGODB_DB`, `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`, `MCP_INTERNAL_JWT_SECRET`, `MCP_SERVER_URL`, `FRONTEND_ORIGIN`, `STRIPE_SECRET_KEY`, `STRIPE_PRO_PRICE_ID`, `STRIPE_WEBHOOK_SECRET`.
+- Frontend: `VITE_API_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. En compilaciones de producción, `VITE_API_URL` es obligatoria (sin ella la página lanza un error en lugar de apuntar a localhost).
+- MongoDB Atlas permite acceso desde cualquier IP (`0.0.0.0/0`) porque Render Free no tiene IP fija.
+- Ningún secreto está versionado: los `.env` están en `.gitignore` y solo existe `frontend/.env.example`.
+
+## 2. Verificaciones realizadas
+
+### Local
+- `npm run test:mcp` (backend): el cliente MCP descubre las **6 herramientas** y todas las pruebas pasan.
+- `tsc --noEmit` de backend y MCP: sin errores. `npm run build` de ambos y `start` desde `dist/` verificados en local.
+- Pruebas de las herramientas MCP (`npm run test:tools`), aislamiento entre organizaciones, 404 en tickets ajenos y validaciones: ver `docs/evidence/mcp-tools-tests.md`.
+- Stripe en local con Stripe CLI: checkout, webhooks, pago fallido, cancelación, firma inválida, idempotencia, 403 y 409: ver `docs/evidence/stripe-*`.
+
+### Nube
+- Backend: `GET /health` devuelve `{"ok":true,"db":"up","mongo":"up"}` (Supabase y MongoDB conectados).
+- MCP: `GET /health` devuelve `{"ok":true}`; `POST /mcp` sin token devuelve **401**.
+- CORS: el backend permite el origen del frontend en Vercel (verificado con una petición OPTIONS).
+- Login como administrador en el frontend desplegado (se muestra "Plan Pro activo").
+- Chat de punta a punta como empleado: Vercel, backend, Gemini y MCP en Render; la herramienta `list_tickets` devolvió los 15 tickets del empleado.
+- Webhook de Stripe en la nube: una firma inválida devuelve **400**; tras configurar el secreto del destino, un `invoice.paid` generado con `stripe trigger` se entregó con **200 OK**. Antes de corregir el secreto, las entregas recibieron 400 "Firma de Stripe inválida.".
+
+Alcance: el evento de `stripe trigger` es sintético y su cliente no existe en la base de datos. Demuestra firma y entrega, no el cambio de plan de una organización; esa cadena se probó en local.
+
+## 3. Pendiente de verificar
+
+- Un técnico asignado agrega un comentario a su ticket (`test-tools.ts --assigned=<uuid>`): la prueba existe pero **no se ha ejecutado**.
+- `get_ticket_details` y `add_ticket_comment` desde el chat desplegado.
+- Login como técnico en el frontend desplegado.
+- Checkout completo con webhook real en la nube.
+
+## 4. Decisiones de seguridad
+
+- El backend valida autenticación, rol y organización; el MCP y la IA no deciden permisos.
+- El MCP no accede a las bases de datos y exige un token interno firmado de corta duración.
+- El servidor MCP imprime una advertencia del SDK por escuchar en `0.0.0.0` sin protección contra DNS rebinding. Es una decisión consciente: `/mcp` exige el token interno, no usa cookies ni sesiones, y en Render el Host público varía.
+- El webhook verifica la firma con el cuerpo original y rechaza firmas inválidas.
+- Los logs del backend redactan claves de Gemini.
+
+## 5. Limitaciones
+
+- Render Free se duerme y el primer acceso es lento.
+- Las cuotas de los planes no están implementadas.
+- No hay interfaz completa de gestión de tickets.
+- No existen `assign_ticket` ni `update_ticket_status`.
+- Gemini puede responder 503 por saturación; reintentar suele bastar.
+
+## 6. Guion de demo
+
+Antes: abrir `/health` del backend y del MCP unos minutos antes.
+
+1. Mostrar el frontend desplegado e iniciar sesión como empleado.
+2. Chat: "Muéstrame mis tickets" (usa `list_tickets` vía MCP).
+3. Iniciar sesión como administrador y mostrar "Plan Pro activo".
+4. Mostrar en Stripe (modo de prueba) la entrega `invoice.paid` con 200 al destino de Render.
+5. Mostrar `/health` y la respuesta 401 del MCP sin token.
+
+## 7. Bitácora
+
+- Scripts `build`/`start` y MCP en `0.0.0.0` (commit `fb1498e`).
+- URL del API obligatoria en producción y `.env.example` del frontend (commit `36f63ac`).
+- Despliegue en Render y Vercel; webhook de Stripe configurado con 7 eventos.

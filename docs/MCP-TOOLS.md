@@ -1,6 +1,6 @@
 # Herramientas MCP de NexDesk
 
-El servidor MCP (`mcp-server/`, puerto 4000, Streamable HTTP sin estado) no accede a las bases de datos: cada herramienta llama a un endpoint interno del backend reenviando el token interno. Las pruebas están en [docs/evidence/mcp-tools-tests.md](evidence/mcp-tools-tests.md).
+El servidor MCP (`mcp-server/`, puerto 4000 por defecto en local y `PORT` en la nube, Streamable HTTP sin estado) no accede a las bases de datos: cada herramienta llama a un endpoint interno del backend reenviando el token interno. Las pruebas están en [docs/evidence/mcp-tools-tests.md](evidence/mcp-tools-tests.md).
 
 ## Reglas comunes
 
@@ -42,6 +42,22 @@ Historial de chat del usuario. **Base:** MongoDB. **Permisos:** cada usuario sol
 - **Salida sin `conversationId`:** `count`, `conversations` (`id`, `title`, `createdAt`, `updatedAt`) y `nota`. Por defecto 20.
 - **Salida con `conversationId`:** `conversationId`, `count`, `messages` (`id`, `role` (`user`, `assistant` o `tool`), `content`, `ticketId`, `createdAt`, en orden cronológico) y `nota`. Por defecto 50.
 - **Backend:** `GET /internal/conversations` y `GET /internal/conversations/:id/messages`.
+
+## `get_ticket_details`
+
+Detalle completo de un ticket, con sus comentarios en orden cronológico. **Base:** PostgreSQL. **Permisos:** `employee` los que reportó, `technician` los asignados a él y `admin` todos los de su organización. Si el ticket no existe o no es visible, responde "no encontrado" (404), también para tickets de otra organización.
+
+- **Entrada:** `ticketId` (UUID, el que devuelve `list_tickets`).
+- **Salida:** `ticket` (campos de `create_ticket` más `requester` y `assignee`), `comments` y `nota` (aviso de contenido no confiable).
+- **Backend:** `GET /internal/tickets/:id`.
+
+## `add_ticket_comment`
+
+Agrega un comentario a nombre del usuario actual en un ticket que pueda ver. **Base:** PostgreSQL. **Permisos:** `employee` en los que reportó, `technician` en los asignados a él y `admin` en los de su organización. No cambia el estado ni la asignación.
+
+- **Entrada:** `ticketId` (UUID) y `body` (texto, 1 a 2000 caracteres, sin espacios sobrantes).
+- **Salida:** `ticketId` y `comment`. El autor lo determina el sistema; no se envía.
+- **Backend:** `POST /internal/tickets/:id/comments`.
 
 ## Errores
 
