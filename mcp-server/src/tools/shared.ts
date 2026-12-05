@@ -67,3 +67,28 @@ export function shapeTicket(row: TicketRow, maxDescription?: number) {
     updatedAt: row.updated_at,
   };
 }
+
+export interface CommentRow {
+  id: string;
+  body: string;
+  created_at: string;
+  author_name: string;
+  author_role: string | null;
+}
+
+export interface TicketDetailsRow extends TicketRow {
+  reporter_name: string | null;
+  assignee_name: string | null;
+  comments: CommentRow[];
+}
+
+/** Solo los campos útiles para el modelo; nunca ids de usuario ni correos. */
+export function shapeComment(row: CommentRow) {
+  return {
+    id: row.id,
+    author: row.author_name,
+    authorRole: row.author_role,
+    body: row.body,
+    createdAt: row.created_at,
+  };
+}

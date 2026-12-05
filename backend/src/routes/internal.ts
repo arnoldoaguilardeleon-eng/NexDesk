@@ -4,7 +4,16 @@ import { z } from "zod";
 import { requireInternalToken } from "../middleware/internalAuth.js";
 import { getMyAccount } from "../services/account.js";
 import { getMessages, listConversations } from "../services/conversations.js";
-import { PRIORITIES, STATUSES, ServiceError, createTicket, listTickets } from "../services/tickets.js";
+import {
+  MAX_COMMENT_LENGTH,
+  PRIORITIES,
+  STATUSES,
+  ServiceError,
+  addTicketComment,
+  createTicket,
+  getTicketDetails,
+  listTickets,
+} from "../services/tickets.js";
 
 /**
  * Endpoints internos: solo los llama el servidor MCP, con el token interno firmado.
@@ -32,6 +41,12 @@ const conversationsQuerySchema = z.object({
 
 const messagesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
+const ticketIdSchema = z.string().uuid();
+
+const commentSchema = z.object({
+  body: z.string().trim().min(1).max(MAX_COMMENT_LENGTH),
 });
 
 function handleError(err: unknown, res: Response) {
@@ -67,6 +82,32 @@ router.get("/tickets", async (req, res) => {
   }
   try {
     res.json(await listTickets(req.auth!, parsed.data));
+  } catch (err) {
+    handleError(err, res);
+  }
+});
+
+/** Detalle de un ticket visible para el usuario del token (con comentarios). 404 si no existe o no es visible. */
+router.get("/tickets/:id", async (req, res) => {
+  const id = ticketIdSchema.safeParse(req.params.id);
+  if (!id.success) return res.status(400).json({ error: "Id de ticket inválido" });
+  try {
+    res.json(await getTicketDetails(req.auth!, id.data));
+  } catch (err) {
+    handleError(err, res);
+  }
+});
+
+/** Agrega un comentario a un ticket visible para el usuario del token. El autor sale del token, no del cuerpo. */
+router.post("/tickets/:id/comments", async (req, res) => {
+  const id = ticketIdSchema.safeParse(req.params.id);
+  if (!id.success) return res.status(400).json({ error: "Id de ticket inválido" });
+  const parsed = commentSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: "Datos inválidos", details: parsed.error.issues });
+  }
+  try {
+    res.status(201).json(await addTicketComment(req.auth!, id.data, parsed.data.body));
   } catch (err) {
     handleError(err, res);
   }

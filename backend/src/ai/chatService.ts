@@ -116,6 +116,8 @@ function getAvailableTools(
     "get_my_account",
     "list_tickets",
     "create_ticket",
+    "get_ticket_details",
+    "add_ticket_comment",
     "get_conversation_history",
   ]);
 

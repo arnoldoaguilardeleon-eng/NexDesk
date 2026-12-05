@@ -1,5 +1,5 @@
 import { pool } from "../database/pg.js";
-import type { AuthContext } from "../types/auth.js";
+import type { AuthContext, Role } from "../types/auth.js";
 
 export const PRIORITIES = ["low", "medium", "high", "critical"] as const;
 export const STATUSES = ["open", "in_progress", "on_hold", "resolved", "closed"] as const;
@@ -108,4 +108,71 @@ export async function getTicketById(auth: AuthContext, id: string) {
   );
   if (rows.length === 0) throw new ServiceError(404, "Ticket no encontrado");
   return rows[0];
+}
+
+export const MAX_COMMENT_LENGTH = 2000;
+const MAX_COMMENTS_IN_DETAILS = 50;
+
+export interface TicketComment {
+  id: string;
+  ticket_id: string;
+  body: string;
+  created_at: string;
+  author_name: string;
+  author_role: Role | null;
+}
+
+/**
+ * Detalle completo de un ticket: el ticket, su solicitante, el técnico asignado y los últimos comentarios
+ * (en orden cronológico). La visibilidad la decide `getTicketById`: si el ticket no existe o no es visible
+ * para este usuario, se responde 404 sin distinguir ambos casos.
+ */
+export async function getTicketDetails(auth: AuthContext, id: string) {
+  const ticket = await getTicketById(auth, id);
+
+  const people = await pool.query(
+    `select id, full_name from users where id = any($1::uuid[])`,
+    [[ticket.reported_by, ticket.assigned_to].filter(Boolean)],
+  );
+  const nameOf = (userId: string | null) =>
+    userId ? ((people.rows.find((p) => p.id === userId)?.full_name as string | undefined) ?? null) : null;
+
+  const comments = await pool.query<TicketComment>(
+    `select * from (
+       select c.id, c.ticket_id, c.body, c.created_at,
+              u.full_name as author_name, om.role as author_role
+         from ticket_comments c
+         join users u on u.id = c.author_id
+         left join organization_members om
+                on om.user_id = c.author_id and om.organization_id = $2
+        where c.ticket_id = $1
+        order by c.created_at desc
+        limit ${MAX_COMMENTS_IN_DETAILS}
+     ) recent
+     order by created_at asc`,
+    [ticket.id, auth.organizationId],
+  );
+
+  return {
+    ...ticket,
+    reporter_name: nameOf(ticket.reported_by),
+    assignee_name: nameOf(ticket.assigned_to),
+    comments: comments.rows,
+  };
+}
+
+/**
+ * Agrega un comentario. Quien puede ver el ticket puede comentarlo (employee: los suyos, technician: los
+ * asignados, admin: todos los de su organización). Autor y organización salen de la sesión, nunca del cuerpo.
+ */
+export async function addTicketComment(auth: AuthContext, ticketId: string, body: string): Promise<TicketComment> {
+  const ticket = await getTicketById(auth, ticketId); // 404 si no existe o no es visible
+
+  const { rows } = await pool.query(
+    `insert into ticket_comments (ticket_id, author_id, body)
+     values ($1, $2, $3)
+     returning id, ticket_id, body, created_at`,
+    [ticket.id, auth.userId, body],
+  );
+  return { ...rows[0], author_name: auth.fullName, author_role: auth.role };
 }
