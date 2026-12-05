@@ -1,0 +1,10 @@
+Fecha: 2026-12-05T06:01:52.491Z
+Suscripción de prueba: sub_1UjC2gR6HtbM3ka2NrqhPQAK
+OK     alta: Otra Corp queda pro/active: {"plan":"pro","status":"active","stripe_subscription_id":"sub_1UjC2gR6HtbM3ka2NrqhPQAK"}
+Adelantando el reloj de prueba 32 días para forzar la renovación...
+OK     reloj de prueba adelantado: ready
+OK     pago fallido: queda un pago 'failed' nuevo: antes 0, después 1
+OK     pago fallido: Otra Corp queda free/past_due: {"plan":"free","status":"past_due","stripe_subscription_id":"sub_1UjC2gR6HtbM3ka2NrqhPQAK"}
+OK     cancelación: Otra Corp queda free/canceled: {"plan":"free","status":"canceled","stripe_subscription_id":"sub_1UjC2gR6HtbM3ka2NrqhPQAK"}
+OK     Demo Corp no cambió: {"plan":"pro","status":"active","stripe_subscription_id":"sub_1UhjGzR6HtbM3ka2th0ibg1v"}
+TODAS LAS PRUEBAS PASARON
