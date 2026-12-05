@@ -104,7 +104,7 @@ async function main() {
   );
 
   check(
-    "el modelo recibi\u00f3 las cuatro herramientas permitidas al empleado",
+    "el modelo recibi\u00f3 las herramientas permitidas al empleado",
     employeeProvider.calls[0]?.tools.some((t) => t.name === "get_my_account") === true &&
       employeeProvider.calls[0]?.tools.some((t) => t.name === "create_ticket") === true &&
       employeeProvider.calls[0]?.tools.some((t) => t.name === "get_conversation_history") === true,
@@ -179,6 +179,42 @@ async function main() {
     "se guardó el proveedor simulado",
     storedMessages[1]?.provider === "fake",
   );
+
+  console.log("\n== 2b. Las 6 herramientas por rol y detalle de un ticket por el chat ==");
+
+  const base = ["add_ticket_comment", "get_conversation_history", "get_my_account", "get_ticket_details", "list_tickets"];
+  const assigned = await pool.query<{ id: string }>(
+    "select t.id from tickets t join users u on u.id = t.assigned_to where u.email = $1 limit 1",
+    ["tecnico@test.com"],
+  );
+  const assignedId = assigned.rows[0]?.id;
+  if (!assignedId) throw new Error("El técnico de prueba no tiene tickets asignados");
+
+  for (const email of ["empleado@test.com", "tecnico@test.com", "admin@test.com"]) {
+    const user = await authOf(email);
+    const conversation = await createConversation(user, "Prueba de 6 herramientas");
+    const conversationId = String(conversation._id);
+    testConversationIds.push(conversationId);
+
+    const provider = scriptedProvider(
+      user.role === "technician"
+        ? [toolTurn([{ name: "get_ticket_details", args: { ticketId: assignedId } }]), textTurn("Detalle consultado.")]
+        : [textTurn("Listo.")],
+    );
+    const result = await runChatTurn({ auth: user, conversationId, message: "Hola.", provider });
+
+    const expected = (user.role === "employee" ? [...base, "create_ticket"] : base).slice().sort().join(",");
+    const offered = (provider.calls[0]?.tools ?? []).map((t) => t.name).sort().join(",");
+    check(user.role + ": recibe exactamente sus herramientas", offered === expected, offered);
+
+    if (user.role === "technician") {
+      check(
+        "technician: get_ticket_details responde por el chat",
+        !result.failed && result.toolsUsed.some((t) => t.name === "get_ticket_details" && t.status === "ok"),
+        JSON.stringify(result.toolsUsed),
+      );
+    }
+  }
 
   console.log("\n== 3. Restricción de herramientas para admin ==");
 
