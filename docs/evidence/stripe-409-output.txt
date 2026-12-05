@@ -1,0 +1,3 @@
+Fecha: 2026-12-05T05:41:48.128Z
+Estado: pro active
+OK     checkout con Pro activo: HTTP 409: Esta organización ya tiene Pro activo.
