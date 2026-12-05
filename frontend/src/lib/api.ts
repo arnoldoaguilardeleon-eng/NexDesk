@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
+const API_URL: string = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:3000' : '')
+if (!API_URL) throw new Error('Falta VITE_API_URL en la compilación de producción')
 
 export class ApiError extends Error {
   status: number
