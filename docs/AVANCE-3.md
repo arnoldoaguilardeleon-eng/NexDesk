@@ -38,6 +38,7 @@ Es un entorno de **staging con Stripe en modo de prueba**, no producción con co
 - CORS: el backend permite el origen del frontend en Vercel (verificado con una petición OPTIONS).
 - Login como administrador en el frontend desplegado (se muestra "Plan Pro activo").
 - Chat de punta a punta como empleado: Vercel, backend, Gemini y MCP en Render; la herramienta `list_tickets` devolvió los 15 tickets del empleado.
+- Chat como administrador: "Dame el detalle del ticket #16" usó `list_tickets` y `get_ticket_details` y devolvió el detalle completo del ticket.
 - Webhook de Stripe en la nube: una firma inválida devuelve **400**; tras configurar el secreto del destino, un `invoice.paid` generado con `stripe trigger` se entregó con **200 OK**. Antes de corregir el secreto, las entregas recibieron 400 "Firma de Stripe inválida.".
 
 Alcance: el evento de `stripe trigger` es sintético y su cliente no existe en la base de datos. Demuestra firma y entrega, no el cambio de plan de una organización; esa cadena se probó en local.
@@ -45,7 +46,7 @@ Alcance: el evento de `stripe trigger` es sintético y su cliente no existe en l
 ## 3. Pendiente de verificar
 
 - Un técnico asignado agrega un comentario a su ticket (`test-tools.ts --assigned=<uuid>`): la prueba existe pero **no se ha ejecutado**.
-- `get_ticket_details` y `add_ticket_comment` desde el chat desplegado.
+- `add_ticket_comment` desde el chat desplegado.
 - Login como técnico en el frontend desplegado.
 - Checkout completo con webhook real en la nube.
 
