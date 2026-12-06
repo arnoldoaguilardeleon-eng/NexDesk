@@ -53,6 +53,7 @@ Actualmente se encuentran implementadas seis herramientas:
 | `list_tickets`             | Consulta tickets de acuerdo con los permisos del usuario.     |
 | `get_conversation_history` | Recupera el historial de conversaciones.                      |
 | `get_ticket_details`       | Detalle de un ticket con sus comentarios, según los permisos del usuario. |
+| `add_ticket_comment`       | Agrega un comentario a un ticket visible para el usuario.                 |
 
 La documentación de estas herramientas está disponible en [docs/MCP-TOOLS.md](docs/MCP-TOOLS.md).
 
