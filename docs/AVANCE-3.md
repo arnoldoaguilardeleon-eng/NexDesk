@@ -81,3 +81,27 @@ Antes: abrir `/health` del backend y del MCP unos minutos antes.
 - Scripts `build`/`start` y MCP en `0.0.0.0` (commit `fb1498e`).
 - URL del API obligatoria en producción y `.env.example` del frontend (commit `36f63ac`).
 - Despliegue en Render y Vercel; webhook de Stripe configurado con 7 eventos.
+
+## 8. Cumplimiento de los requisitos del Avance 3
+
+| Requisito | Estado |
+|---|---|
+| Versión desplegada en staging o producción | Sí: Vercel y Render (sección 1). Es staging con Stripe en modo de prueba. |
+| Al menos seis herramientas MCP | Sí: seis, documentadas en [MCP-TOOLS.md](MCP-TOOLS.md). |
+| Chatbot con contexto real autorizado | Sí: verificado en la nube como empleado y como administrador (sección 2). |
+| Flujo completo de pagos en modo de prueba | Checkout, webhooks, pago fallido y cancelación probados en local; en la nube se verificó la entrega del webhook (secciones 2 y 3). |
+| Seguridad básica | Sección 4. |
+| Pruebas y documentación | `docs/evidence/`, README y MCP-TOOLS. |
+| Presentación y demostración | Guion en la sección 6. |
+
+## 9. Cómo revisar
+
+1. Abre los `/health` del backend y del MCP (Render Free tarda cerca de un minuto en despertar).
+2. Entra a https://nex-desk-wmce.vercel.app con `empleado@test.com`, `tecnico@test.com` o `admin@test.com` (contraseña enviada por correo).
+3. En el chat prueba «Muéstrame mis tickets» y «Dame el detalle del ticket #16» (como administrador).
+4. Como administrador se muestra el plan Pro; el pago se prueba con la tarjeta de prueba de Stripe `4242 4242 4242 4242`.
+5. Pruebas automatizadas y salidas: ver README, sección 10, y `docs/evidence/`.
+
+## 10. Notas adicionales
+
+- La migración 002 (`resolved_at` y `ticket_events`) está en el repositorio y no se ha aplicado a la base de la nube.

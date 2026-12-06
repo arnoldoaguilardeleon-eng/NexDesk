@@ -4,6 +4,17 @@
 
 NexDesk centraliza las solicitudes de soporte de una organización mediante una aplicación web. Integra un chatbot con Google Gemini y Model Context Protocol (MCP), que permite consultar y ejecutar operaciones autorizadas sobre la información de la organización.
 
+## Enlaces (staging)
+
+| Componente | URL |
+| --- | --- |
+| Frontend | https://nex-desk-wmce.vercel.app |
+| Backend (estado) | https://nexdesk-backend-facr.onrender.com/health |
+| Servidor MCP (estado) | https://nexdesk-mcp.onrender.com/health |
+| Repositorio | https://github.com/arnoldoaguilardeleon-eng/NexDesk |
+
+Entorno de staging con Stripe en modo de prueba. Render Free se duerme tras unos 15 minutos sin tráfico: abre los dos `/health` unos minutos antes de revisar. Cuentas de prueba: `admin@test.com`, `tecnico@test.com` y `empleado@test.com` (la contraseña se entrega por correo). Detalles y guion de demostración en [docs/AVANCE-3.md](docs/AVANCE-3.md).
+
 ## 1. Tecnologías utilizadas
 
 | Componente                      | Tecnología                    |
@@ -33,7 +44,7 @@ NexDesk centraliza las solicitudes de soporte de una organización mediante una 
 
 ### Herramientas MCP
 
-Actualmente se encuentran implementadas cuatro herramientas:
+Actualmente se encuentran implementadas seis herramientas:
 
 | Herramienta                | Descripción                                                   |
 | -------------------------- | ------------------------------------------------------------- |
@@ -41,6 +52,7 @@ Actualmente se encuentran implementadas cuatro herramientas:
 | `create_ticket`            | Permite crear un ticket de soporte.                           |
 | `list_tickets`             | Consulta tickets de acuerdo con los permisos del usuario.     |
 | `get_conversation_history` | Recupera el historial de conversaciones.                      |
+| `get_ticket_details`       | Detalle de un ticket con sus comentarios, según los permisos del usuario. |
 
 La documentación de estas herramientas está disponible en [docs/MCP-TOOLS.md](docs/MCP-TOOLS.md).
 
@@ -100,6 +112,7 @@ NexDesk/
 │   ├── evidence/
 │   ├── AVANCE-1.md
 │   ├── AVANCE-2.md
+│   ├── AVANCE-3.md
 │   └── MCP-TOOLS.md
 │
 ├── scripts/
@@ -299,12 +312,13 @@ La integración de Stripe permite crear y sincronizar suscripciones. Los límite
 - No se soportan usuarios con múltiples organizaciones.
 - La integración de Gemini se probó manualmente, no con una batería automatizada.
 - Stripe: en la nube solo se verificó la entrega del webhook (400 con firma inválida y 200 con un evento sintético); el cambio de plan de una organización se probó en local.
-- Pendiente de verificar: el caso del técnico asignado que comenta su ticket y las herramientas de detalle y comentario desde el chat desplegado.
+- Pendiente de verificar en la nube: el técnico asignado que comenta su ticket, `add_ticket_comment` desde el chat desplegado, el login como técnico y un checkout completo con webhook real.
 
 ## 13. Documentación académica
 
 - [Avance 1 — Propuesta y diseño](docs/AVANCE-1.md)
 - [Avance 2 — Implementación y evidencias](docs/AVANCE-2.md)
+- [Avance 3 — Despliegue y verificación](docs/AVANCE-3.md)
 - [Herramientas MCP](docs/MCP-TOOLS.md)
 - Evidencias de pruebas en [docs/evidence/](docs/evidence/).
 
@@ -313,4 +327,4 @@ La integración de Stripe permite crear y sincronizar suscripciones. Los límite
 **Equipo:** 04.  
 **Grupo:** 8AA.
 
-**Importante:** este README describe el estado actual del proyecto. No afirma que NexDesk esté desplegado en producción ni que los límites de suscripción estén completamente implementados.
+**Importante:** este README describe el estado actual del proyecto: un despliegue de staging con Stripe en modo de prueba. No afirma que NexDesk esté en producción con cobros reales ni que los límites de suscripción estén completamente implementados.
