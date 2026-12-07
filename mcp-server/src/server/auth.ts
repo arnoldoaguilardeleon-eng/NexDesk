@@ -47,7 +47,11 @@ export async function requireInternalToken(req: Request, res: Response, next: Ne
   if (!token) return res.status(401).json({ error: "Falta el token interno" });
   try {
     req.internal = await verifyInternalToken(token);
-  } catch {
+  } catch (err) {
+    console.error(
+      "[MCP AUTH] Token rechazado:",
+      err instanceof Error ? `${err.name}: ${err.message}` : "Error desconocido"
+    );
     return res.status(401).json({ error: "Token interno inválido o expirado" });
   }
   next();
