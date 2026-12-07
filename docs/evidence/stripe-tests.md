@@ -55,10 +55,10 @@ Conclusión: el flujo Checkout, webhook y sincronización con PostgreSQL funcion
 Estos comportamientos están en el código, pero no cuentan con evidencia de pruebas todavía:
 
 - Rechazo de una firma de webhook inválida (400). *Probado con script el 2 dic 2026: ver la sección 6.*
-- Idempotencia con un evento repetido.
-- `invoice.payment_failed` y el estado `past_due`.
-- Cancelación de la suscripción (`customer.subscription.deleted`).
-- Rechazo de `/billing/checkout` a usuarios que no son administradores y respuesta 409 cuando ya hay Pro activo. *Sin token se rechaza con 401 (probado con script el 2 dic 2026, sección 6); el 403 para empleado y técnico y el 409 siguen sin probar.*
+- Idempotencia con un evento repetido. *Probado con script (4 dic 2026): ver la sección 7.*
+- `invoice.payment_failed` y el estado `past_due`. *Probado (5 dic 2026): ver la sección 8.*
+- Cancelación de la suscripción (`customer.subscription.deleted`). *Probado (5 dic 2026): ver la sección 8.*
+- Rechazo de `/billing/checkout` a usuarios que no son administradores y respuesta 409 cuando ya hay Pro activo. *Sin token se rechaza con 401 (probado con script el 2 dic 2026, sección 6); el 403 para empleado y técnico y el 409 siguen sin probar.* *Actualización: el 403 se probó el 4 dic (sección 7) y el 409 el 5 dic (sección 8).*
 - Rechazo de eventos de modo real (`livemode`). *Probado con script el 2 dic 2026: ver la sección 6.*
 - Pruebas automatizadas de extremo a extremo y pagos reales.
 
@@ -102,4 +102,31 @@ Salida guardada: [stripe-idempotency-output.txt](stripe-idempotency-output.txt).
 | Firma ausente o inválida y evento de modo real | HTTP 400 |
 | `POST /billing/checkout` sin token | HTTP 401 |
 
-Siguen sin probar: pago fallido, cancelación de la suscripción y la respuesta 409 con Pro activo.
+Siguen sin probar: pago fallido, cancelación de la suscripción y la respuesta 409 con Pro activo. *Actualizado: probados el 5 dic 2026, ver la sección 8.*
+
+## 8. Pruebas de checkout con Pro activo, pago fallido y cancelación (5 de diciembre de 2026, UTC)
+
+Evidencia **posterior** a las secciones anteriores, que no se modifican. Las fechas son las que registran los archivos de salida (UTC). Según [docs/AVANCE-3.md](../AVANCE-3.md), sección 2, estas pruebas se ejecutaron en local con Stripe CLI; los archivos de salida no registran el entorno.
+
+| Comprobación | Resultado | Salida |
+|---|---|---|
+| `POST /billing/checkout` con una organización que ya tiene Pro activo | HTTP 409: «Esta organización ya tiene Pro activo.» | [stripe-409-output.txt](stripe-409-output.txt) |
+| Alta de la suscripción de prueba de «Otra Corp» | Queda `pro` / `active` | [stripe-failure-cancel-output.txt](stripe-failure-cancel-output.txt) |
+| Reloj de prueba adelantado 32 días para forzar la renovación | Reloj en estado `ready` | idem |
+| Pago fallido | Se crea un pago `failed` (antes 0, después 1) y la organización queda `free` / `past_due` | idem |
+| Cancelación de la suscripción | La organización queda `free` / `canceled` | idem |
+| Aislamiento entre organizaciones | «Demo Corp» no cambió: sigue `pro` / `active` | idem |
+
+## 9. Estado actual
+
+| Comportamiento | Estado | Dónde |
+|---|---|---|
+| Checkout completo, webhooks y sincronización (local, modo de prueba) | Probado manualmente el 30 nov; salida no conservada | Secciones 3 y 4 |
+| Firma ausente o inválida, evento de modo real, 401 sin token | Probado | Secciones 6 y 7 |
+| 403 para empleado y técnico; idempotencia de un evento repetido | Probado | Sección 7 |
+| 409 con Pro activo; pago fallido (`past_due`); cancelación | Probado | Sección 8 |
+| Entrega del webhook en la nube (400 con firma inválida, 200 con evento sintético) | Verificado; sin archivo de salida | [AVANCE-3.md](../AVANCE-3.md), sección 2 |
+| Checkout completo con webhook real en la nube | **No verificado todavía** | [AVANCE-3.md](../AVANCE-3.md), sección 3 |
+| Pagos reales y modo real de Stripe | No probado ni habilitado: el código lo rechaza por diseño | README, sección 9 |
+
+Cuando se haga el checkout completo en la nube, guardar aquí su salida real antes de cambiar su estado.

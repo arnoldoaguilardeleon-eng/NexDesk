@@ -2,7 +2,7 @@
 
 Equipo 04, grupo 8AA. Curso de Programación Lógica y Funcional, Unidad 4.
 
-## 1. Despliegue (staging)
+## 1. Despliegue (producción, Stripe en modo de prueba)
 
 | Componente | Plataforma | URL |
 |---|---|---|
@@ -13,7 +13,7 @@ Equipo 04, grupo 8AA. Curso de Programación Lógica y Funcional, Unidad 4.
 | Conversaciones | MongoDB Atlas | (servicio gestionado) |
 | Pagos | Stripe, modo de prueba | destino de webhook "NexDesk Backend Render" |
 
-Es un entorno de **staging con Stripe en modo de prueba**, no producción con cobros reales. Los servicios gratuitos de Render se duermen tras unos 15 minutos sin tráfico; la primera petición puede tardar cerca de un minuto.
+Es el **despliegue de producción** de NexDesk, con **Stripe en modo de prueba**: no se procesan cobros reales. Los servicios gratuitos de Render se duermen tras unos 15 minutos sin tráfico; la primera petición puede tardar cerca de un minuto.
 
 ### Configuración de producción
 
@@ -43,6 +43,20 @@ Es un entorno de **staging con Stripe en modo de prueba**, no producción con co
 
 Alcance: el evento de `stripe trigger` es sintético y su cliente no existe en la base de datos. Demuestra firma y entrega, no el cambio de plan de una organización; esa cadena se probó en local.
 
+### Resiliencia de autenticación MCP
+
+Se ejecutó `npm run test:mcp:resilience -- --expiry` desde el backend local contra el servidor MCP desplegado en Render.
+
+Resultados:
+- La llamada inicial a `get_my_account` funcionó.
+- Se mantuvo abierta la sesión y se esperaron 65 segundos, superando la duración de 60 segundos del token interno.
+- El cliente MCP habitual del backend realizó una nueva llamada correctamente, obteniendo un token renovado.
+- El cliente de control que conservaba el token original fue rechazado (`UnauthorizedError`).
+
+**Resultado:** `TODAS LAS PRUEBAS PASARON`.
+
+Esta prueba verifica la renovación del token entre peticiones y el rechazo del token anterior. No verifica la expiración durante una misma petición HTTP ni el comportamiento con el backend apagado.
+
 ## 3. Pendiente de verificar
 
 - Un técnico asignado agrega un comentario a su ticket (`test-tools.ts --assigned=<uuid>`): la prueba existe pero **no se ha ejecutado**.
@@ -53,7 +67,7 @@ Alcance: el evento de `stripe trigger` es sintético y su cliente no existe en l
 ## 4. Decisiones de seguridad
 
 - El backend valida autenticación, rol y organización; el MCP y la IA no deciden permisos.
-- El MCP no accede a las bases de datos y exige un token interno firmado de corta duración.
+- El MCP no accede a las bases de datos y exige un token interno firmado de corta duración. El verificador aplica una tolerancia de reloj de 5 segundos; la renovación del token entre peticiones se verificó mediante la prueba de resiliencia descrita en la sección 2.
 - El servidor MCP imprime una advertencia del SDK por escuchar en `0.0.0.0` sin protección contra DNS rebinding. Es una decisión consciente: `/mcp` exige el token interno, no usa cookies ni sesiones, y en Render el Host público varía.
 - El webhook verifica la firma con el cuerpo original y rechaza firmas inválidas.
 - Los logs del backend redactan claves de Gemini.
@@ -86,7 +100,7 @@ Antes: abrir `/health` del backend y del MCP unos minutos antes.
 
 | Requisito | Estado |
 |---|---|
-| Versión desplegada en staging o producción | Sí: Vercel y Render (sección 1). Es staging con Stripe en modo de prueba. |
+| Versión desplegada en staging o producción | Sí: despliegue de producción en Vercel y Render (sección 1), con Stripe en modo de prueba. |
 | Al menos seis herramientas MCP | Sí: seis, documentadas en [MCP-TOOLS.md](MCP-TOOLS.md). |
 | Chatbot con contexto real autorizado | Sí: verificado en la nube como empleado y como administrador (sección 2). |
 | Flujo completo de pagos en modo de prueba | Checkout, webhooks, pago fallido y cancelación probados en local; en la nube se verificó la entrega del webhook (secciones 2 y 3). |

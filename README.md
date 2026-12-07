@@ -4,7 +4,7 @@
 
 NexDesk centraliza las solicitudes de soporte de una organización mediante una aplicación web. Integra un chatbot con Google Gemini y Model Context Protocol (MCP), que permite consultar y ejecutar operaciones autorizadas sobre la información de la organización.
 
-## Enlaces (staging)
+## Enlaces del despliegue
 
 | Componente | URL |
 | --- | --- |
@@ -13,7 +13,7 @@ NexDesk centraliza las solicitudes de soporte de una organización mediante una 
 | Servidor MCP (estado) | https://nexdesk-mcp.onrender.com/health |
 | Repositorio | https://github.com/arnoldoaguilardeleon-eng/NexDesk |
 
-Entorno de staging con Stripe en modo de prueba. Render Free se duerme tras unos 15 minutos sin tráfico: abre los dos `/health` unos minutos antes de revisar. Cuentas de prueba: `admin@test.com`, `tecnico@test.com` y `empleado@test.com` (la contraseña se entrega por correo). Detalles y guion de demostración en [docs/AVANCE-3.md](docs/AVANCE-3.md).
+NexDesk está desplegado en producción (Vercel y Render) con Stripe en modo de prueba, por lo que no se realizan cobros reales. Render Free puede suspender los servicios después de un periodo sin tráfico; abre los dos endpoints `/health` unos minutos antes de revisar. Cuentas de prueba: `admin@test.com`, `tecnico@test.com` y `empleado@test.com` (la contraseña se entrega por correo). Los detalles del despliegue y las verificaciones realizadas se encuentran en [docs/AVANCE-3.md](docs/AVANCE-3.md).
 
 ## 1. Tecnologías utilizadas
 
@@ -81,6 +81,21 @@ La documentación de estas herramientas está disponible en [docs/MCP-TOOLS.md](
 ```
 
 El backend funciona como punto central de comunicación entre los componentes. Gemini propone el uso de herramientas; el backend valida y las ejecuta mediante el cliente MCP. El servidor MCP no accede a las bases de datos: utiliza endpoints internos del backend, que mantienen la validación de identidad, organización y permisos.
+
+### Persistencia de datos
+
+NexDesk utiliza dos bases de datos con responsabilidades diferentes:
+
+| Base de datos | Responsabilidad | Información almacenada |
+| --- | --- | --- |
+| PostgreSQL (Supabase) | Persistencia relacional principal y fuente de verdad de la aplicación. | Organizaciones, usuarios, membresías, tickets, comentarios, suscripciones, pagos y consumo diario del chat. |
+| MongoDB Atlas | Persistencia del historial conversacional. | Conversaciones y mensajes asociados a los identificadores del usuario y de la organización. |
+
+Las tablas principales de PostgreSQL son `organizations`, `users`, `organization_members`, `tickets`, `ticket_comments`, `subscriptions`, `payments` y `chat_usage_daily`.
+
+MongoDB almacena las conversaciones y sus mensajes. El backend valida la identidad del usuario, la organización y los permisos antes de consultar o modificar información. La separación de identificadores permite relacionar el historial con el usuario y la organización correspondientes.
+
+PostgreSQL conserva los datos operativos y de negocio; MongoDB se utiliza para el historial del asistente. El servidor MCP no consulta directamente ninguna de estas bases de datos.
 
 ## 4. Estructura del repositorio
 
@@ -161,7 +176,7 @@ Configura las variables necesarias:
 | `AI_PROVIDER`             | Proveedor de IA. Por defecto, `gemini`.                                  |
 | `AI_API_KEY`              | API key de Google Gemini.                                                |
 | `AI_MODEL`                | Modelo de Gemini (opcional). Por defecto, `gemini-3.5-flash-lite`.       |
-| `STRIPE_SECRET_KEY`       | Clave secreta de Stripe en modo de prueba.                               |
+| `STRIPE_SECRET_KEY`       | Clave secreta de Stripe en modo de prueba (`sk_test_`; el backend rechaza cualquier otra).                               |
 | `STRIPE_WEBHOOK_SECRET`   | Secreto de firma del webhook.                                            |
 | `STRIPE_PRO_PRICE_ID`     | Identificador del precio mensual Pro.                                    |
 
@@ -194,6 +209,20 @@ El servidor MCP utiliza su propio archivo `mcp-server/.env`:
 | `BACKEND_URL`             | Dirección del backend, a cuyos endpoints internos se conecta. |
 | `MCP_INTERNAL_JWT_SECRET` | El mismo secreto que utiliza el backend.                      |
 | `PORT`                    | Puerto del servidor MCP.                                      |
+
+### Proveedor de inteligencia artificial
+
+La integración implementada utiliza Google Gemini. La configuración se realiza mediante las variables del backend:
+
+| Variable | Descripción |
+| --- | --- |
+| `AI_PROVIDER` | Proveedor de IA. En esta versión se utiliza `gemini`. |
+| `AI_API_KEY` | Clave de API de Google Gemini. |
+| `AI_MODEL` | Modelo de Gemini. Si no se especifica, se utiliza `gemini-3.5-flash-lite`. |
+
+Para configurar Gemini se necesita una API key válida y establecer `AI_PROVIDER=gemini`. El modelo puede seleccionarse mediante `AI_MODEL`, siempre que esté disponible para la cuenta y la API utilizada.
+
+La variable de proveedor no implica que existan integraciones terminadas con otros proveedores: la integración documentada e implementada en esta versión es Google Gemini.
 
 **Importante:** no publiques archivos `.env`, claves API, secretos de Stripe ni credenciales de bases de datos.
 
@@ -262,9 +291,76 @@ stripe listen --forward-to localhost:3000/stripe/webhook
 
 En local, `STRIPE_WEBHOOK_SECRET` lleva el secreto que imprime Stripe CLI. En el despliegue (Render) lleva el secreto de firma del destino de webhook configurado en el Dashboard de Stripe; son valores distintos.
 
-**Nota:** esta integración corresponde exclusivamente al entorno de pruebas de Stripe. No representa cobros reales ni un despliegue productivo.
+**Estado:** NexDesk está desplegado en producción con Stripe en **modo de prueba**. No se procesan cobros reales ni se usan datos reales de tarjetas: el pago se prueba con tarjetas de prueba de Stripe, como `4242 4242 4242 4242`. El backend lo exige (ver «Protecciones del modo de prueba»).
 
-Las pruebas manuales se documentan en [docs/evidence/stripe-tests.md](docs/evidence/stripe-tests.md); no incluyen pagos reales. El flujo de pago se probó a mano. Los rechazos de firma ausente o inválida, de eventos de modo real y de Checkout sin sesión se verifican con `backend/scripts/test-stripe-webhook.ts` (salida en [docs/evidence/stripe-negative-output.txt](docs/evidence/stripe-negative-output.txt)).
+### Flujo de suscripción
+
+1. Un administrador pulsa el botón para activar el plan Pro y el frontend llama a `POST /billing/checkout`.
+2. El backend valida el rol `admin`, responde 409 si la organización ya tiene Pro activo, comprueba que el precio sea de 199 MXN mensuales y crea una sesión de Stripe Checkout con `organizationId` y `userId` en los metadatos.
+3. El usuario paga en la página alojada por Stripe: los datos de la tarjeta nunca pasan por NexDesk.
+4. Stripe envía eventos a `POST /stripe/webhook`. El backend verifica la firma con el cuerpo original y sincroniza las tablas `subscriptions` y `payments` en PostgreSQL.
+5. `GET /billing/status` refleja el plan y el frontend muestra «Plan Pro activo».
+
+Eventos que procesa el webhook (los siete que se configuran en el destino de Stripe):
+
+| Evento | Efecto |
+| --- | --- |
+| `checkout.session.completed`, `checkout.session.async_payment_succeeded` | Sincronizan la suscripción de la organización. |
+| `customer.subscription.created`, `.updated`, `.deleted` | Actualizan plan y estado en `subscriptions`. |
+| `invoice.paid`, `invoice.payment_failed` | Registran el pago en `payments`; un evento repetido no se duplica (`stripe_event_id` único). |
+
+### Protecciones del modo de prueba
+
+Estas protecciones son intencionales y **no deben quitarse** mientras NexDesk opere en modo de prueba:
+
+| Ubicación | Protección |
+| --- | --- |
+| `backend/src/lib/stripe.ts` | `getStripeClient()` lanza un error si la clave no empieza con `sk_test_`. |
+| `POST /billing/checkout` | Responde 503 si la clave no es `sk_test_` o falta `STRIPE_PRO_PRICE_ID`. |
+| `POST /stripe/webhook` | Responde 503 si la clave no es `sk_test_` o falta el secreto del webhook, y 400 a cualquier evento con `livemode` verdadero. |
+
+### Evidencia de pruebas de Stripe
+
+| Entorno | Comprobación | Estado | Evidencia |
+| --- | --- | --- | --- |
+| Local (Stripe CLI) | Checkout completo con tarjeta de prueba, webhooks y sincronización de `subscriptions` y `payments` | Probado manualmente el 30 nov 2026; la salida de la terminal no se conservó | [stripe-tests.md](docs/evidence/stripe-tests.md), secciones 3 y 4 |
+| Local (scripts) | Firma ausente o inválida (400), evento de modo real (400), Checkout sin token (401), con empleado y técnico (403) e idempotencia de un evento repetido | Probado | [stripe-idempotency-output.txt](docs/evidence/stripe-idempotency-output.txt) |
+| Local (script) | Checkout con Pro activo (409) | Probado | [stripe-409-output.txt](docs/evidence/stripe-409-output.txt) |
+| Local (script, reloj de prueba) | Pago fallido (`past_due`) y cancelación de la suscripción | Probado | [stripe-failure-cancel-output.txt](docs/evidence/stripe-failure-cancel-output.txt) |
+| Nube (Render) | Entrega del webhook: firma inválida devuelve 400 y un `invoice.paid` sintético de `stripe trigger` devuelve 200 | Verificado; sin archivo de salida | [docs/AVANCE-3.md](docs/AVANCE-3.md), sección 2 |
+| Nube (Render + Vercel) | Checkout completo con tarjeta de prueba y webhook real | **No verificado todavía** | Pendiente en [docs/AVANCE-3.md](docs/AVANCE-3.md), sección 3 |
+
+Ninguna de estas pruebas involucra pagos reales.
+
+### Configuración del proveedor real (no habilitada)
+
+NexDesk **no** puede operar hoy en modo real: las protecciones anteriores lo impiden, y cambiar únicamente las variables de entorno no habilita pagos reales. No se deben retirar esas protecciones como parte de esta entrega académica. Esta sección describe lo que haría falta en una futura migración controlada; nada de lo siguiente está implementado ni se ha probado.
+
+**Configuración en Stripe**
+
+1. **Activar la cuenta.** Completar en el Dashboard de Stripe los datos del negocio, la verificación de identidad y la cuenta bancaria donde se recibirán los pagos. Stripe indica los requisitos exactos según el país.
+2. **Crear producto y precio en modo real.** El modo de prueba y el modo real son entornos separados: los productos, precios y claves no se copian. Crear «NexDesk Pro» con un precio recurrente de **199 MXN mensuales**. Su identificador `price_...` será el nuevo `STRIPE_PRO_PRICE_ID`. El backend rechaza precios que no sean de 199 MXN al mes.
+3. **Obtener la clave secreta real** (`sk_live_...`, o una clave restringida `rk_live_...` con los permisos mínimos). Guardarla solo como variable de entorno en Render, administrada exclusivamente en el backend; nunca en el repositorio ni en variables `VITE_`.
+4. **Crear el webhook en modo real.** Registrar un destino apuntando a `https://<backend>/stripe/webhook` con los siete eventos de la tabla anterior. Su secreto de firma `whsec_...` es distinto al del destino de pruebas y va en `STRIPE_WEBHOOK_SECRET`.
+5. **Actualizar las variables del backend en Render:** `STRIPE_SECRET_KEY`, `STRIPE_PRO_PRICE_ID` y `STRIPE_WEBHOOK_SECRET` con los valores reales, y comprobar que `FRONTEND_ORIGIN` sea la URL pública de producción (se usa en las URL de éxito y cancelación).
+
+**Cambios de código necesarios (no aplicados)**
+
+| Archivo | Cambio requerido |
+| --- | --- |
+| `backend/src/lib/stripe.ts` | Hoy exige `sk_test_`. Debería aceptar `sk_live_` solo cuando se active el modo real de forma explícita (por ejemplo, una variable de entorno de modo que hoy no existe), manteniendo el rechazo por defecto. |
+| `backend/src/routes/billing.ts` | La misma condición en `POST /checkout`, que hoy responde 503 si la clave no es `sk_test_`. |
+| `backend/src/routes/stripeWebhook.ts` | Hoy rechaza todo evento `livemode`. Debería aceptar únicamente eventos cuyo `livemode` coincida con el modo configurado y rechazar los demás, para no mezclar eventos de prueba y reales. |
+| `backend/scripts/test-stripe-webhook.ts` | Hoy comprueba que un evento de modo real se rechaza con 400; habría que ajustarlo a la nueva regla. |
+| README y `docs/` | Retirar las referencias a «solo modo de prueba». |
+
+**Antes de cobrar a clientes reales**
+
+- Completar en la nube el checkout con webhook real en modo de prueba (pendiente, ver la tabla de evidencia).
+- Realizar una revisión de seguridad y de configuración, y probar el flujo antes de habilitar cualquier cobro.
+- Implementar los límites de los planes Free y Pro, que hoy no se aplican (sección 11).
+- Definir el tratamiento de impuestos y facturación según la normativa aplicable, además de términos del servicio y aviso de privacidad.
+- Hacer una primera compra real controlada y reembolsarla desde el Dashboard para confirmar que el flujo completo funciona.
 
 ## 10. Pruebas y evidencias
 
@@ -307,7 +403,7 @@ La integración de Stripe permite crear y sincronizar suscripciones. Los límite
 
 ## 12. Limitaciones actuales
 
-- Hay un despliegue de staging (Vercel y Render, plan gratuito, Stripe en modo de prueba); no existe despliegue productivo con cobros reales. Detalles en [docs/AVANCE-3.md](docs/AVANCE-3.md).
+- NexDesk está desplegado en producción en Vercel y Render mediante sus planes gratuitos, con Stripe en modo de prueba; no se procesan cobros reales. El modo real está bloqueado por diseño y su configuración futura se describe en la sección 9. Los detalles y verificaciones del despliegue se describen en [docs/AVANCE-3.md](docs/AVANCE-3.md).
 - Render Free se duerme tras unos 15 minutos sin tráfico; la primera petición puede tardar cerca de un minuto.
 - Los límites de consumo de los planes Free y Pro no están completamente implementados.
 - No se soportan usuarios con múltiples organizaciones.
@@ -323,9 +419,10 @@ La integración de Stripe permite crear y sincronizar suscripciones. Los límite
 - [Herramientas MCP](docs/MCP-TOOLS.md)
 - Evidencias de pruebas en [docs/evidence/](docs/evidence/).
 
-**Materia:** Programación Lógica y Funcional, Unidad 4.  
-**Institución:** Tecnológico Nacional de México, Campus Nuevo León.  
-**Equipo:** 04.  
+**Materia:** Programación Lógica y Funcional, Unidad 4.
+**Institución:** Tecnológico Nacional de México, Campus Nuevo León.
+**Equipo:** 04.
 **Grupo:** 8AA.
+**Integrante:** Arnoldo.
 
-**Importante:** este README describe el estado actual del proyecto: un despliegue de staging con Stripe en modo de prueba. No afirma que NexDesk esté en producción con cobros reales ni que los límites de suscripción estén completamente implementados.
+**Importante:** este README describe el estado actual del proyecto: una aplicación desplegada en producción, en Vercel y Render, con Stripe en modo de prueba. No afirma que NexDesk procese cobros reales ni que los límites de suscripción estén completamente implementados.
