@@ -53,7 +53,9 @@ Resultados:
 - El cliente MCP habitual del backend realizó una nueva llamada correctamente, obteniendo un token renovado.
 - El cliente de control que conservaba el token original fue rechazado (`UnauthorizedError`).
 
-**Resultado:** `TODAS LAS PRUEBAS PASARON`.
+**Resultado:** `TODAS LAS PRUEBAS PASARON`. Salida guardada: [mcp-resilience-expiry-output.txt](evidence/mcp-resilience-expiry-output.txt) (corrida del 7 dic 2026, con los `/health` del backend y del MCP respondiendo).
+
+**Corrida fallida previa:** la primera corrida de ese día, hecha tras un periodo de inactividad de los servicios de Render, falló en «llamada inicial funciona» y pasó las otras dos comprobaciones; su salida está en [mcp-resilience-expiry-intento1-fallido.txt](evidence/mcp-resilience-expiry-intento1-fallido.txt). Repetida con ambos servicios activos, pasaron las tres. Coincide con un arranque en frío de Render Free, pero la causa no se confirmó: el script no imprime el detalle del error de la herramienta.
 
 Esta prueba verifica la renovación del token entre peticiones y el rechazo del token anterior. No verifica la expiración durante una misma petición HTTP ni el comportamiento con el backend apagado.
 

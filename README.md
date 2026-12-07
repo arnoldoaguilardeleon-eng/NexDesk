@@ -376,6 +376,8 @@ Las pruebas realizadas y sus resultados documentados se encuentran en `docs/evid
 | `mcp-server-probe.md`             | Sondeo del servidor MCP.                         |
 | `mcp-tools-tests.md`              | Pruebas de herramientas MCP.                     |
 | `mcp-client-tests.md`             | Pruebas del cliente MCP.                         |
+| `mcp-resilience-expiry-output.txt` | Renovación del token MCP en sesión abierta (`--expiry`). |
+| `mcp-resilience-expiry-intento1-fallido.txt` | Corrida previa fallida tras inactividad de Render (ver AVANCE-3). |
 | `stripe-tests.md`                 | Pruebas manuales de Stripe en modo de prueba.    |
 | `stripe-negative-output.txt`      | Salida del script de rechazos de Stripe.         |
 | `stripe-idempotency-output.txt`   | Evento repetido (idempotencia) de Stripe.        |

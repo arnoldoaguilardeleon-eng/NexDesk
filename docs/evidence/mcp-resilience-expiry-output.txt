@@ -1,0 +1,7 @@
+
+> backend@1.0.0 test:mcp:resilience
+> tsx scripts/test-mcp-resilience.ts --expiry
+
+== Token vencido durante una sesión ==
+OK     llamada inicial funciona
+Esperando 65 s con la sesión abierta (el token interno dura 60 s)...
