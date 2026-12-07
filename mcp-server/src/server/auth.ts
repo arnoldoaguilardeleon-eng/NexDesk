@@ -35,6 +35,7 @@ export async function verifyInternalToken(token: string): Promise<InternalIdenti
     audience: AUDIENCE,
     requiredClaims: ["exp", "iat", "sub"],
     maxTokenAge: "90s",
+    clockTolerance: 5,
   });
   const claims = claimsSchema.parse(payload);
   return { userId: claims.sub, organizationId: claims.org_id, token };
