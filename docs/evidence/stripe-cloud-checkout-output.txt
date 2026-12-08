@@ -1,0 +1,41 @@
+Checkout completo en la nube (Vercel + Render + entorno de prueba de Stripe)
+Fecha de los eventos: 8 dic 2026, 05:07:10 UTC
+
+AVISO: este archivo es una TRANSCRIPCION MANUAL de lo que mostraron la pantalla de NexDesk,
+el Dashboard de Stripe (entorno de prueba) y el editor SQL de Supabase. No es la salida
+automatica de un script.
+
+ENTORNO
+- Frontend: https://nex-desk-wmce.vercel.app
+- Backend:  https://nexdesk-backend-facr.onrender.com (webhook: /stripe/webhook)
+- Stripe:   entorno de prueba; destino de webhook "NexDesk Backend Render" (estado: Activos)
+- Usuario:  pagos@test.com (rol admin) de la organizacion "Prueba Pagos", creada solo para
+            esta prueba. Demo Corp no se uso para pagar.
+- Tarjeta de prueba de Stripe 4242 4242 4242 4242. No se usaron datos reales.
+
+1) ESTADO ANTES DEL PAGO (SQL, tabla subscriptions)
+name,plan,status,tiene_customer,tiene_suscripcion
+Demo Corp,pro,active,true,true
+Prueba Pagos,free,active,false,false
+
+2) PANTALLA DE NEXDESK TRAS EL PAGO
+Insignias "Plan Pro activo" y "Administrador"; aviso "NexDesk Pro esta activo para tu organizacion".
+
+3) ENTREGAS DEL WEBHOOK (Dashboard de Stripe, eventos visibles en la captura)
+200 OK  checkout.session.completed      05:07:10 UTC  (estado del envio: Entregado, fuente: Automatico)
+200 OK  customer.subscription.created   05:07:10 UTC
+200 OK  invoice.paid                    05:07:10 UTC
+
+4) ESTADO DESPUES DEL PAGO (SQL, tabla subscriptions)
+name,plan,status,tiene_customer,tiene_suscripcion
+Demo Corp,pro,active,true,true
+Prueba Pagos,pro,active,true,true
+
+5) PAGO REGISTRADO (SQL, tabla payments, organizacion "Prueba Pagos")
+stripe_event_id,amount,status,created_at
+evt_1UkGcLR6HtbM3ka2JHLzHeEt,19900,succeeded,2026-12-08 05:07:10.21424+00
+
+LIMITES
+- Prueba manual de un solo flujo exitoso. Pago fallido, cancelacion y 409 se probaron en local
+  (ver stripe-tests.md, secciones 7 y 8).
+- No se probo el modo real de Stripe: el codigo lo rechaza por diseno.

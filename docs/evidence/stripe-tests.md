@@ -126,7 +126,18 @@ Evidencia **posterior** a las secciones anteriores, que no se modifican. Las fec
 | 403 para empleado y técnico; idempotencia de un evento repetido | Probado | Sección 7 |
 | 409 con Pro activo; pago fallido (`past_due`); cancelación | Probado | Sección 8 |
 | Entrega del webhook en la nube (400 con firma inválida, 200 con evento sintético) | Verificado; sin archivo de salida | [AVANCE-3.md](../AVANCE-3.md), sección 2 |
-| Checkout completo con webhook real en la nube | **No verificado todavía** | [AVANCE-3.md](../AVANCE-3.md), sección 3 |
+| Checkout completo con webhook real en la nube | Verificado el 8 dic 2026 (UTC); transcripción manual de pantalla y SQL | Sección 10 |
 | Pagos reales y modo real de Stripe | No probado ni habilitado: el código lo rechaza por diseño | README, sección 9 |
 
-Cuando se haga el checkout completo en la nube, guardar aquí su salida real antes de cambiar su estado.
+## 10. Checkout completo en la nube (8 de diciembre de 2026, UTC)
+
+Prueba manual en el despliegue (Vercel y Render) con el entorno de prueba de Stripe, usando una organización creada solo para esto («Prueba Pagos») para no tocar Demo Corp. Evidencia: [stripe-cloud-checkout-output.txt](stripe-cloud-checkout-output.txt), que es una **transcripción manual** de la pantalla de NexDesk, del Dashboard de Stripe y del editor SQL, no la salida de un script.
+
+| Comprobación | Resultado |
+|---|---|
+| Estado inicial de «Prueba Pagos» | `free` / `active`, sin customer ni suscripción |
+| Pago con la tarjeta de prueba `4242 4242 4242 4242` | NexDesk muestra «Plan Pro activo» |
+| Entrega del webhook a Render | `checkout.session.completed`, `customer.subscription.created` e `invoice.paid`, los tres con 200 OK a las 05:07:10 UTC |
+| Estado final de «Prueba Pagos» | `pro` / `active`, con customer y suscripción |
+| Tabla `payments` | Un pago `succeeded` por 19900 |
+| Aislamiento | Demo Corp sin cambios: `pro` / `active` |

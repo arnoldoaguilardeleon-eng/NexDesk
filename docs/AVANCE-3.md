@@ -41,7 +41,7 @@ Es el **despliegue de producción** de NexDesk, con **Stripe en modo de prueba**
 - Chat como administrador: "Dame el detalle del ticket #16" usó `list_tickets` y `get_ticket_details` y devolvió el detalle completo del ticket.
 - Webhook de Stripe en la nube: una firma inválida devuelve **400**; tras configurar el secreto del destino, un `invoice.paid` generado con `stripe trigger` se entregó con **200 OK**. Antes de corregir el secreto, las entregas recibieron 400 "Firma de Stripe inválida.".
 
-Alcance: el evento de `stripe trigger` es sintético y su cliente no existe en la base de datos. Demuestra firma y entrega, no el cambio de plan de una organización; esa cadena se probó en local.
+Alcance: el evento de `stripe trigger` es sintético y su cliente no existe en la base de datos. Demuestra firma y entrega, no el cambio de plan de una organización; esa cadena se probó en local. Después, el 8 dic 2026 (UTC), se verificó en la nube un checkout completo con cambio de plan: ver [stripe-cloud-checkout-output.txt](evidence/stripe-cloud-checkout-output.txt).
 
 ### Resiliencia de autenticación MCP
 
@@ -64,7 +64,6 @@ Esta prueba verifica la renovación del token entre peticiones y el rechazo del 
 - Un técnico asignado agrega un comentario a su ticket (`test-tools.ts --assigned=<uuid>`): la prueba existe pero **no se ha ejecutado**.
 - `add_ticket_comment` desde el chat desplegado.
 - Login como técnico en el frontend desplegado.
-- Checkout completo con webhook real en la nube.
 
 ## 4. Decisiones de seguridad
 
