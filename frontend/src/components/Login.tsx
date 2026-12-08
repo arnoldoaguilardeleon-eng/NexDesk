@@ -8,13 +8,25 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [signup, setSignup] = useState(false)
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     setLoading(true)
     setError(null)
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
-    if (error) setError('Correo o contraseña incorrectos')
+    setNotice(null)
+    if (signup) {
+      const { data, error } = await supabase.auth.signUp({ email, password })
+      if (error) setError(error.message)
+      else if (!data.session) {
+        setNotice('Te enviamos un correo de confirmación. Confírmalo y luego inicia sesión.')
+        setSignup(false)
+      }
+    } else {
+      const { error } = await supabase.auth.signInWithPassword({ email, password })
+      if (error) setError('Correo o contraseña incorrectos')
+    }
     setLoading(false)
   }
 
@@ -33,7 +45,9 @@ export default function Login() {
           </span>
           <h1 className="mt-3 text-4xl font-black leading-tight text-ink">NexDesk</h1>
           <p className="mt-1 text-[15px] leading-relaxed text-slate-500">
-            Inicia sesión para hablar con el asistente y consultar tus tickets.
+            {signup
+              ? 'Crea tu cuenta y tu organización en el plan Free.'
+              : 'Inicia sesión para hablar con el asistente y consultar tus tickets.'}
           </p>
         </div>
         <label className="block text-sm font-medium text-ink">
@@ -52,20 +66,33 @@ export default function Login() {
           <input
             type="password"
             required
-            autoComplete="current-password"
+            minLength={signup ? 6 : undefined}
+            autoComplete={signup ? 'new-password' : 'current-password'}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className={input}
           />
         </label>
         {error && <p className="text-sm text-red-600">{error}</p>}
+        {notice && <p className="text-sm text-emerald-700">{notice}</p>}
         <button
           type="submit"
           disabled={loading}
           className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-brand px-5 text-[15px] font-bold text-white transition-colors duration-200 hover:bg-brand-strong disabled:opacity-60"
         >
           {loading && <Loader2 className="size-4 animate-spin" />}
-          Entrar
+          {signup ? 'Crear cuenta' : 'Entrar'}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setSignup(!signup)
+            setError(null)
+            setNotice(null)
+          }}
+          className="w-full text-center text-sm text-slate-500 hover:text-slate-900"
+        >
+          {signup ? '¿Ya tienes cuenta? Inicia sesión' : '¿No tienes cuenta? Regístrate'}
         </button>
       </form>
     </div>

@@ -6,6 +6,7 @@ import { apiFetch, ApiError } from './lib/api'
 import type { Profile } from './types'
 import Login from './components/Login'
 import Chat from './components/Chat'
+import Onboarding from './components/Onboarding'
 
 function Spinner() {
   return (
@@ -20,6 +21,8 @@ export default function App() {
   const [checking, setChecking] = useState(true)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [profileError, setProfileError] = useState<string | null>(null)
+  const [needsOnboarding, setNeedsOnboarding] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -35,24 +38,30 @@ export default function App() {
     if (!authUserId) {
       setProfile(null)
       setProfileError(null)
+      setNeedsOnboarding(false)
       return
     }
     let cancelled = false
     setProfileError(null)
+    setNeedsOnboarding(false)
     apiFetch<Profile>('/me')
       .then((p) => {
         if (!cancelled) setProfile(p)
       })
       .catch((e) => {
-        if (!cancelled) setProfileError(e instanceof ApiError ? e.message : 'Error inesperado')
+        if (cancelled) return
+        // 403 en /me = cuenta sin organización: toca el segundo paso del registro.
+        if (e instanceof ApiError && e.status === 403) setNeedsOnboarding(true)
+        else setProfileError(e instanceof ApiError ? e.message : 'Error inesperado')
       })
     return () => {
       cancelled = true
     }
-  }, [authUserId])
+  }, [authUserId, reloadKey])
 
   if (checking) return <Spinner />
   if (!session) return <Login />
+  if (needsOnboarding) return <Onboarding onDone={() => setReloadKey((k) => k + 1)} />
 
   if (profileError) {
     return (
