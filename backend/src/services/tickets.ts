@@ -1,5 +1,6 @@
 import { pool } from "../database/pg.js";
 import type { AuthContext, Role } from "../types/auth.js";
+import { limitsForOrganization } from "./planLimits.js";
 
 export const PRIORITIES = ["low", "medium", "high", "critical"] as const;
 export const STATUSES = ["open", "in_progress", "on_hold", "resolved", "closed"] as const;
@@ -39,20 +40,46 @@ export async function createTicket(auth: AuthContext, input: CreateTicketInput) 
     throw new ServiceError(403, "Solo los empleados pueden crear tickets");
   }
 
-  const { rows } = await pool.query(
-    `insert into tickets (organization_id, reported_by, title, description, category, priority)
-     values ($1, $2, $3, $4, coalesce($5, 'general'), coalesce($6, 'medium'))
-     returning ${COLUMNS}`,
-    [
-      auth.organizationId,
-      auth.userId,
-      input.title,
-      input.description,
-      input.category ?? null,
-      input.priority ?? null,
-    ],
-  );
-  return rows[0];
+  // Transacción + candado por organización: dos creaciones simultáneas no pueden pasarse del tope mensual.
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    await client.query("select pg_advisory_xact_lock(hashtext($1))", [auth.organizationId]);
+
+    const { limits } = await limitsForOrganization(client, auth.organizationId);
+    const used = await client.query<{ n: number }>(
+      `select count(*)::int as n from tickets
+        where organization_id = $1 and created_at >= date_trunc('month', now())`,
+      [auth.organizationId],
+    );
+    if ((used.rows[0]?.n ?? 0) >= limits.ticketsPerMonth) {
+      throw new ServiceError(
+        403,
+        `Tu organización alcanzó el límite de ${limits.ticketsPerMonth} tickets al mes de su plan`,
+      );
+    }
+
+    const { rows } = await client.query(
+      `insert into tickets (organization_id, reported_by, title, description, category, priority)
+       values ($1, $2, $3, $4, coalesce($5, 'general'), coalesce($6, 'medium'))
+       returning ${COLUMNS}`,
+      [
+        auth.organizationId,
+        auth.userId,
+        input.title,
+        input.description,
+        input.category ?? null,
+        input.priority ?? null,
+      ],
+    );
+    await client.query("commit");
+    return rows[0];
+  } catch (error) {
+    await client.query("rollback").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 /** Condiciones de visibilidad comunes: organización + regla del rol. Se usa en listar y en detalle. */

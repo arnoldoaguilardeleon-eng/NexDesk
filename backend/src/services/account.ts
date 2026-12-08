@@ -1,11 +1,6 @@
 import { pool } from "../database/pg.js";
 import type { AuthContext } from "../types/auth.js";
-
-/** Límites ilustrativos del Avance 1 (se validan siempre en el backend). */
-const PLAN_LIMITS = {
-  free: { users: 3, ticketsPerMonth: 30, messagesPerDay: 20 },
-  pro: { users: 10, ticketsPerMonth: 200, messagesPerDay: 100 },
-} as const;
+import { PLAN_LIMITS, effectivePlan } from "./planLimits.js";
 
 export async function getMyAccount(auth: AuthContext) {
   const [org, usage, tickets] = await Promise.all([
@@ -29,11 +24,12 @@ export async function getMyAccount(auth: AuthContext) {
   ]);
 
   const plan = (org.rows[0]?.plan ?? "free") as keyof typeof PLAN_LIMITS;
+  const limits = PLAN_LIMITS[effectivePlan(org.rows[0]?.plan, org.rows[0]?.status)];
   return {
     user: { id: auth.userId, fullName: auth.fullName, email: auth.email },
     role: auth.role,
     organization: { id: auth.organizationId, name: org.rows[0]?.organization_name ?? null },
-    subscription: { plan, status: org.rows[0]?.status ?? "active", limits: PLAN_LIMITS[plan] },
+    subscription: { plan, status: org.rows[0]?.status ?? "active", limits },
     usage: {
       messagesToday: usage.rows[0]?.messages_count ?? 0,
       ticketsThisMonth: tickets.rows[0]?.n ?? 0,

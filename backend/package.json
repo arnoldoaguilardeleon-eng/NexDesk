@@ -8,6 +8,7 @@
     "test:mcp": "tsx scripts/test-mcp-client.ts",
     "test:mcp:resilience": "tsx scripts/test-mcp-resilience.ts",
     "test:chat:integration": "tsx scripts/test-chat-integration.ts",
+    "test:plan-limits": "tsx scripts/test-plan-limits.ts",
     "build": "tsc",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit"

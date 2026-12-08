@@ -10,6 +10,7 @@ import { ServiceError } from "../services/tickets.js";
 import { runChatTurn } from "../ai/chatService.js";
 import { createAiProvider } from "../ai/gemini.js";
 import { AiProviderError } from "../ai/types.js";
+import { consumeChatMessage, refundChatMessage } from "../services/planLimits.js";
 
 const router = Router();
 
@@ -115,7 +116,17 @@ router.post("/conversations/:id/messages", async (req, res) => {
     return res.status(400).json({ error: "Mensaje inválido", details: parsed.error.issues });
   }
 
+  let reserved = false;
   try {
+    const quota = await consumeChatMessage(req.auth!);
+    if (!quota.allowed) {
+      return res.status(429).json({
+        error: `Alcanzaste el límite de ${quota.limit} mensajes diarios de tu plan. Inténtalo mañana.`,
+        code: "daily_limit",
+      });
+    }
+    reserved = true;
+
     const provider = createAiProvider();
     const result = await runChatTurn({
       auth: req.auth!,
@@ -124,8 +135,10 @@ router.post("/conversations/:id/messages", async (req, res) => {
       provider,
     });
 
+    if (result.failed) await refundChatMessage(req.auth!).catch(() => {});
     res.status(result.failed ? 502 : 200).json(result);
   } catch (error) {
+    if (reserved) await refundChatMessage(req.auth!).catch(() => {});
     handleError(error, res);
   }
 });

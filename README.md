@@ -396,7 +396,6 @@ NexDesk **no** puede operar hoy en modo real: las protecciones anteriores lo imp
 
 - Completar en la nube el checkout con webhook real en modo de prueba (pendiente, ver la tabla de evidencia).
 - Realizar una revisión de seguridad y de configuración, y probar el flujo antes de habilitar cualquier cobro.
-- Implementar los límites de los planes Free y Pro, que hoy no se aplican (sección 11).
 - Definir el tratamiento de impuestos y facturación según la normativa aplicable, además de términos del servicio y aviso de privacidad.
 - Hacer una primera compra real controlada y reembolsarla desde el Dashboard para confirmar que el flujo completo funciona.
 
@@ -435,18 +434,20 @@ Los resultados deben interpretarse de acuerdo con el alcance de cada prueba. Las
 
 ## 11. Planes de suscripción
 
-| Plan | Precio       | Descripción                                   |
-| ---- | ------------ | --------------------------------------------- |
-| Free | $0 MXN       | Plan base de la plataforma.                   |
-| Pro  | $199 MXN/mes | Suscripción de pago mediante Stripe Checkout. |
+| Característica                         | Free   | Pro          |
+| -------------------------------------- | ------ | ------------ |
+| Precio                                 | $0 MXN | $199 MXN/mes |
+| Usuarios                               | 3      | 10           |
+| Tickets mensuales (por organización)   | 30     | 200          |
+| Mensajes de chatbot por día y usuario  | 20     | 100          |
 
-La integración de Stripe permite crear y sincronizar suscripciones. Los límites de uso y las cuotas de los planes todavía no están completamente aplicados en el backend.
+El backend aplica el tope de tickets al crear un ticket (403) y el de mensajes diarios al enviar un mensaje al chat (429). Solo una suscripción Pro activa recibe los límites Pro. El límite de usuarios aún no se aplica porque no existe una ruta para agregar miembros.
 
 ## 12. Limitaciones actuales
 
 - NexDesk está desplegado en producción en Vercel y Render mediante sus planes gratuitos, con Stripe en modo de prueba; no se procesan cobros reales. El modo real está bloqueado por diseño y su configuración futura se describe en la sección 9. Los detalles y verificaciones del despliegue se describen en [docs/AVANCE-3.md](docs/AVANCE-3.md).
 - Render Free se duerme tras unos 15 minutos sin tráfico; la primera petición puede tardar cerca de un minuto.
-- Los límites de consumo de los planes Free y Pro no están completamente implementados.
+- El límite de usuarios de los planes Free y Pro no se aplica todavía (no hay ruta para agregar miembros); los de tickets y mensajes sí.
 - No se soportan usuarios con múltiples organizaciones.
 - No hay registro ni invitación de usuarios: se dan de alta manualmente en Supabase. Tampoco existen el cambio de estado ni la asignación de tickets.
 - La integración de Gemini se probó manualmente, no con una batería automatizada.
