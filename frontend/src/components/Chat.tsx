@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { CreditCard, Loader2, LogOut, MessageSquarePlus, Send, Wrench } from 'lucide-react'
+import { CreditCard, Loader2, LogOut, MessageSquarePlus, Send, Trash2, Wrench } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { apiFetch, ApiError } from '../lib/api'
 import type { ChatTurnResult, Conversation, Profile, Role, StoredMessage, ToolUse } from '../types'
@@ -158,6 +158,17 @@ export default function Chat({ profile }: { profile: Profile }) {
     setLoadingMessages(false)
   }
 
+  async function removeConversation(id: string) {
+    if (!window.confirm('¿Borrar esta conversación? No se puede deshacer.')) return
+    try {
+      await apiFetch<null>(`/chat/conversations/${id}`, { method: 'DELETE' })
+      setConversations((list) => list.filter((c) => c.id !== id))
+      if (activeId === id) newChat()
+    } catch (e) {
+      setError(errMsg(e))
+    }
+  }
+
   async function startCheckout() {
     setCheckoutLoading(true)
     setBillingError(null)
@@ -252,15 +263,26 @@ export default function Chat({ profile }: { profile: Profile }) {
             <p className="px-3 py-1 text-xs text-night-text/70">Aún no tienes conversaciones</p>
           )}
           {conversations.map((c) => (
-            <button
+            <div
               key={c.id}
-              onClick={() => openConversation(c.id)}
-              className={`w-full truncate rounded-2xl px-3 py-2 text-left text-sm transition-colors duration-200 hover:bg-white/10 ${
+              className={`flex items-center rounded-2xl transition-colors duration-200 hover:bg-white/10 ${
                 c.id === activeId ? 'bg-white/10 text-white' : ''
               }`}
             >
-              {c.title}
-            </button>
+              <button
+                onClick={() => openConversation(c.id)}
+                className="min-w-0 flex-1 truncate px-3 py-2 text-left text-sm"
+              >
+                {c.title}
+              </button>
+              <button
+                onClick={() => void removeConversation(c.id)}
+                aria-label="Borrar conversación"
+                className="mr-2 rounded-full p-1.5 text-night-text/60 transition-colors duration-200 hover:text-white"
+              >
+                <Trash2 className="size-3.5" />
+              </button>
+            </div>
           ))}
         </nav>
         <div className="border-t border-white/10 p-4 text-sm">

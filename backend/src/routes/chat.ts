@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireAuth } from "../middleware/auth.js";
 import {
   createConversation,
+  deleteConversation,
   getMessages,
   listConversations,
 } from "../services/conversations.js";
@@ -139,6 +140,18 @@ router.post("/conversations/:id/messages", async (req, res) => {
     res.status(result.failed ? 502 : 200).json(result);
   } catch (error) {
     if (reserved) await refundChatMessage(req.auth!).catch(() => {});
+    handleError(error, res);
+  }
+});
+
+router.delete("/conversations/:id", async (req, res) => {
+  const id = z.string().regex(/^[a-f0-9]{24}$/i).safeParse(req.params.id);
+  if (!id.success) return res.status(400).json({ error: "Id de conversación inválido" });
+
+  try {
+    await deleteConversation(req.auth!, id.data);
+    res.status(204).end();
+  } catch (error) {
     handleError(error, res);
   }
 });

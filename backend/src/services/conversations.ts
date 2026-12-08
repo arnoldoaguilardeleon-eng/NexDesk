@@ -125,3 +125,11 @@ export async function getHistoryForModel(auth: AuthContext, conversationId: stri
   const firstUser = rows.findIndex((m) => m.role === "user");
   return firstUser === -1 ? [] : rows.slice(firstUser);
 }
+
+/** Borra una conversación propia y todos sus mensajes. Para cualquier otro usuario responde 404. */
+export async function deleteConversation(auth: AuthContext, conversationId: string) {
+  const conv = await findOwnConversation(auth, conversationId);
+  const owner = { user_id: auth.userId, organization_id: auth.organizationId };
+  await messages().deleteMany({ conversation_id: conv._id, ...owner });
+  await conversations().deleteOne({ _id: conv._id, ...owner });
+}
