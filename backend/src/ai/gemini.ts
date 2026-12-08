@@ -84,6 +84,21 @@ function buildContents(history: ChatMessage[]): Content[] {
   return contents;
 }
 
+/** Esperas antes de cada reintento (máx. 2 reintentos, ~3 s en total). */
+const RETRY_DELAYS_MS = [1000, 2000];
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(done, ms);
+    function done() {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", done);
+      resolve();
+    }
+    signal?.addEventListener("abort", done, { once: true });
+  });
+}
+
 export class GeminiProvider implements AiProvider {
   readonly name = "gemini";
   private readonly client: GoogleGenAI;
@@ -94,7 +109,29 @@ export class GeminiProvider implements AiProvider {
     this.model = model || "gemini-3.5-flash-lite";
   }
 
+  /**
+   * Gemini responde 503 ("high demand") de forma intermitente. Se reintenta SOLO ante "unavailable",
+   * con espera corta, y nunca si el bucle ya canceló la llamada (timeout) ni ante 429/401/400.
+   */
   async generate(input: GenerateInput): Promise<ModelTurn> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.generateOnce(input);
+      } catch (error) {
+        const retryable =
+          error instanceof AiProviderError &&
+          error.kind === "unavailable" &&
+          attempt < RETRY_DELAYS_MS.length &&
+          !input.signal?.aborted;
+        if (!retryable) throw error;
+        console.warn(`[gemini] no disponible; reintento ${attempt + 1}/${RETRY_DELAYS_MS.length}`);
+        await sleep(RETRY_DELAYS_MS[attempt], input.signal);
+        if (input.signal?.aborted) throw error;
+      }
+    }
+  }
+
+  private async generateOnce(input: GenerateInput): Promise<ModelTurn> {
     const contents = buildContents(input.history);
 
     try {

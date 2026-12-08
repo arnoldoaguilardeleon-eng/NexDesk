@@ -8,6 +8,7 @@ import Login from './components/Login'
 import Chat from './components/Chat'
 import Onboarding from './components/Onboarding'
 import Members from './components/Members'
+import Tickets from './components/Tickets'
 
 function Spinner() {
   return (
@@ -24,7 +25,7 @@ export default function App() {
   const [profileError, setProfileError] = useState<string | null>(null)
   const [needsOnboarding, setNeedsOnboarding] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
-  const [view, setView] = useState<'chat' | 'members'>('chat')
+  const [view, setView] = useState<'chat' | 'members' | 'tickets'>('chat')
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -83,5 +84,6 @@ export default function App() {
   if (!profile) return <Spinner />
 
   if (view === 'members' && profile.role === 'admin') return <Members onBack={() => setView('chat')} />
-  return <Chat profile={profile} onOpenMembers={() => setView('members')} />
+  if (view === 'tickets') return <Tickets profile={profile} onBack={() => setView('chat')} />
+  return <Chat profile={profile} onOpenMembers={() => setView('members')} onOpenTickets={() => setView('tickets')} />
 }

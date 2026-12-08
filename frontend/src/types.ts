@@ -42,3 +42,49 @@ export interface ChatTurnResult {
   toolsUsed: ToolUse[]
   failed: boolean
 }
+
+export type TicketStatus = 'open' | 'in_progress' | 'on_hold' | 'resolved' | 'closed'
+export type TicketPriority = 'low' | 'medium' | 'high' | 'critical'
+
+/** GET /tickets */
+export interface Ticket {
+  id: string
+  number: string | number
+  title: string
+  description: string
+  category: string
+  priority: TicketPriority
+  status: TicketStatus
+  assigned_to: string | null
+  reporter_name: string | null
+  assignee_name: string | null
+  created_at: string
+  updated_at: string
+  resolved_at: string | null
+}
+
+export interface TicketComment {
+  id: string
+  body: string
+  created_at: string
+  author_name: string
+  author_role: Role | null
+}
+
+export interface TicketEvent {
+  id: string
+  type: 'created' | 'status_changed' | 'priority_changed' | 'assigned' | 'unassigned'
+  from_value: string | null
+  to_value: string | null
+  from_name: string | null
+  to_name: string | null
+  source: 'api' | 'mcp' | 'system'
+  actor_name: string | null
+  created_at: string
+}
+
+/** GET /tickets/:id */
+export interface TicketDetails extends Ticket {
+  comments: TicketComment[]
+  events: TicketEvent[]
+}

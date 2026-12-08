@@ -119,6 +119,9 @@ function getAvailableTools(
     "get_ticket_details",
     "add_ticket_comment",
     "get_conversation_history",
+    "update_ticket_status",
+    "assign_ticket",
+    "list_technicians",
   ]);
 
   return tools.filter((tool) => {
@@ -128,6 +131,8 @@ function getAvailableTools(
     if (tool.name === "create_ticket" && auth.role !== "employee") {
       return false;
     }
+    if (tool.name === "update_ticket_status" && auth.role === "employee") return false;
+    if ((tool.name === "assign_ticket" || tool.name === "list_technicians") && auth.role !== "admin") return false;
 
     return true;
   });

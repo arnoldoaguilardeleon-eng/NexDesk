@@ -10,9 +10,12 @@ import {
   STATUSES,
   ServiceError,
   addTicketComment,
+  assignTicket,
   createTicket,
   getTicketDetails,
+  listTechnicians,
   listTickets,
+  updateTicketStatus,
 } from "../services/tickets.js";
 
 /**
@@ -69,7 +72,7 @@ router.post("/tickets", async (req, res) => {
     return res.status(400).json({ error: "Datos inválidos", details: parsed.error.issues });
   }
   try {
-    res.status(201).json(await createTicket(req.auth!, parsed.data));
+    res.status(201).json(await createTicket(req.auth!, parsed.data, "mcp"));
   } catch (err) {
     handleError(err, res);
   }
@@ -108,6 +111,40 @@ router.post("/tickets/:id/comments", async (req, res) => {
   }
   try {
     res.status(201).json(await addTicketComment(req.auth!, id.data, parsed.data.body));
+  } catch (err) {
+    handleError(err, res);
+  }
+});
+
+/** Cambia el estado de un ticket. Permisos y visibilidad los decide el servicio (admin: todos; técnico: asignados). */
+router.post("/tickets/:id/status", async (req, res) => {
+  const id = ticketIdSchema.safeParse(req.params.id);
+  if (!id.success) return res.status(400).json({ error: "Id de ticket inválido" });
+  const body = z.object({ status: z.enum(STATUSES) }).safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: "Datos inválidos", details: body.error.issues });
+  try {
+    res.json(await updateTicketStatus(req.auth!, id.data, body.data.status, "mcp"));
+  } catch (err) {
+    handleError(err, res);
+  }
+});
+
+/** Asigna o quita el técnico de un ticket. Solo administradores (lo valida el servicio). */
+router.post("/tickets/:id/assign", async (req, res) => {
+  const id = ticketIdSchema.safeParse(req.params.id);
+  if (!id.success) return res.status(400).json({ error: "Id de ticket inválido" });
+  const body = z.object({ assigneeId: z.string().uuid().nullable() }).safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: "Datos inválidos", details: body.error.issues });
+  try {
+    res.json(await assignTicket(req.auth!, id.data, body.data.assigneeId, "mcp"));
+  } catch (err) {
+    handleError(err, res);
+  }
+});
+
+router.get("/technicians", async (req, res) => {
+  try {
+    res.json(await listTechnicians(req.auth!));
   } catch (err) {
     handleError(err, res);
   }
