@@ -40,6 +40,8 @@ Todos los permisos se validan en el backend; ni el frontend ni la IA autorizan o
 
 Estado actual de la implementación: están hechos crear tickets (solo `employee`; admin y técnico reciben 403), listar y consultar el detalle con la visibilidad de la tabla. Comentar, cambiar estado y asignar aún no están implementados.
 
+*Actualización (7 dic 2026): comentar ya está implementado para los tres roles (ver [MCP-TOOLS.md](MCP-TOOLS.md), `add_ticket_comment`). Cambiar el estado y asignar tickets siguen sin implementarse.*
+
 ---
 
 ## 3. Las dos bases de datos

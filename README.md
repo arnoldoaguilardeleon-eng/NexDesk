@@ -57,6 +57,20 @@ Actualmente se encuentran implementadas seis herramientas:
 
 La documentación de estas herramientas está disponible en [docs/MCP-TOOLS.md](docs/MCP-TOOLS.md).
 
+### Roles y permisos
+
+NexDesk define tres roles por organización: `employee`, `technician` y `admin`. Todos los permisos los valida el backend a partir del usuario autenticado y de su organización; ni el frontend, ni el servidor MCP, ni la IA autorizan operaciones. Un usuario pertenece a una sola organización.
+
+| Operación | `employee` | `technician` | `admin` |
+| --- | --- | --- | --- |
+| Crear un ticket | Sí | No (403) | No (403) |
+| Ver tickets | Los que reportó | Los asignados a él | Todos los de su organización |
+| Comentar un ticket | En los que reportó | En los asignados a él | En los de su organización |
+| Ver su historial de chat | Solo el propio | Solo el propio | Solo el propio |
+| Activar el plan Pro (Stripe Checkout) | No (403) | No (403) | Sí |
+
+Un ticket que no existe o que el usuario no puede ver responde «no encontrado», también si pertenece a otra organización. Cambiar el estado de un ticket y asignarlo no están implementados. Los usuarios se dan de alta manualmente en Supabase; la aplicación no incluye registro ni invitación de usuarios.
+
 ## 3. Arquitectura
 
 ```
@@ -96,6 +110,30 @@ Las tablas principales de PostgreSQL son `organizations`, `users`, `organization
 MongoDB almacena las conversaciones y sus mensajes. El backend valida la identidad del usuario, la organización y los permisos antes de consultar o modificar información. La separación de identificadores permite relacionar el historial con el usuario y la organización correspondientes.
 
 PostgreSQL conserva los datos operativos y de negocio; MongoDB se utiliza para el historial del asistente. El servidor MCP no consulta directamente ninguna de estas bases de datos.
+
+### Despliegue, justificación de plataformas y seguridad
+
+| Componente | Plataforma | Por qué se eligió |
+| --- | --- | --- |
+| Frontend (React y Vite) | Vercel | Es la opción que sugieren los requisitos para frontend web y sirve la aplicación por HTTPS. |
+| Backend (Node.js y Express) | Render | Necesita un proceso de servidor siempre disponible para la API y para recibir los webhooks de Stripe, algo que no encaja en un alojamiento estático. Tiene plan gratuito. |
+| Servidor MCP | Render, servicio aparte | El servidor MCP no accede a las bases de datos: usa endpoints internos del backend, por lo que se despliega como un servicio independiente. |
+| PostgreSQL y autenticación | Supabase | Ofrece PostgreSQL gestionado y Supabase Auth en un solo servicio. |
+| Historial de conversaciones | MongoDB Atlas | Base documental gestionada, adecuada para conversaciones con mensajes de estructura flexible. |
+
+La contrapartida de usar los planes gratuitos es que Render suspende los servicios tras unos 15 minutos sin tráfico (ver la sección 12).
+
+**HTTPS.** Las URLs públicas de la aplicación, del backend y del servidor MCP usan HTTPS, que proporcionan las propias plataformas. El webhook de Stripe también apunta a una URL HTTPS.
+
+**Medidas de seguridad implementadas.**
+
+- Autorización por rol y organización en el backend, sin confiar en el cliente.
+- Validación de entradas con `zod` en la configuración, las rutas del chat y de tickets y el token interno.
+- CORS restringido al origen del frontend y cabeceras de seguridad con `helmet`.
+- Secretos solo en variables de entorno: los `.env` están en `.gitignore` y el repositorio solo versiona los `.env.example`. El historial de Git no contiene claves ni contraseñas.
+- Token interno de corta duración (60 s) entre el backend y el servidor MCP, que el servidor verifica en cada petición.
+- Verificación de la firma de cada webhook de Stripe sobre el cuerpo original.
+- Protecciones que impiden usar claves o eventos del modo real de Stripe (ver la sección 9).
 
 ## 4. Estructura del repositorio
 
@@ -410,6 +448,7 @@ La integración de Stripe permite crear y sincronizar suscripciones. Los límite
 - Render Free se duerme tras unos 15 minutos sin tráfico; la primera petición puede tardar cerca de un minuto.
 - Los límites de consumo de los planes Free y Pro no están completamente implementados.
 - No se soportan usuarios con múltiples organizaciones.
+- No hay registro ni invitación de usuarios: se dan de alta manualmente en Supabase. Tampoco existen el cambio de estado ni la asignación de tickets.
 - La integración de Gemini se probó manualmente, no con una batería automatizada.
 - Stripe: en la nube se verificaron la entrega del webhook (400 con firma inválida y 200 con un evento sintético) y un checkout completo con tarjeta de prueba que cambió el plan de una organización a Pro. El pago fallido, la cancelación y el 409 solo se probaron en local.
 - Pendiente de verificar en la nube: el técnico asignado que comenta su ticket, `add_ticket_comment` desde el chat desplegado y el login como técnico.
