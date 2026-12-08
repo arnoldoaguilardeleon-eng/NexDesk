@@ -145,6 +145,42 @@ export default function Dashboard({ profile, onBack }: { profile: Profile; onBac
             {profile.role === 'admin' && (
               <BarList title="Carga activa por técnico" items={stats.byAssignee.map((a) => ({ label: a.name, value: a.count }))} />
             )}
+            <div className="rounded-panel border border-line bg-white p-5 shadow-card">
+              <h2 className="text-sm font-black">Cumplimiento de SLA</h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Objetivo de resolución:{' '}
+                {(['critical', 'high', 'medium', 'low'] as const)
+                  .map((p) => `${PRIORITY_LABEL[p]} ${stats.sla.targets[p]} h`)
+                  .join(' · ')}
+              </p>
+              <div className="mt-3 grid grid-cols-3 gap-3">
+                <Card label="Vencidos" value={stats.sla.breached} hint="Activos fuera de plazo" />
+                <Card label="En riesgo" value={stats.sla.atRisk} hint="Consumieron 75 % del plazo" />
+                <Card
+                  label="Cumplimiento"
+                  value={stats.sla.compliancePct === null ? '—' : `${stats.sla.compliancePct} %`}
+                  hint={`${stats.sla.met} a tiempo · ${stats.sla.missed} tarde`}
+                />
+              </div>
+              {stats.sla.alerts.length > 0 && (
+                <ul className="mt-4 divide-y divide-line">
+                  {stats.sla.alerts.map((a) => (
+                    <li key={a.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                      <span className="min-w-0 truncate">
+                        <span className="font-bold">#{a.number}</span> · {a.title}
+                        <span className="text-xs text-slate-500">
+                          {' '}
+                          · {PRIORITY_LABEL[a.priority]} · {a.assignee ?? 'Sin asignar'}
+                        </span>
+                      </span>
+                      <span className={`shrink-0 text-xs font-bold ${a.state === 'breached' ? 'text-red-600' : 'text-amber-600'}`}>
+                        {a.state === 'breached' ? 'Vencido' : 'En riesgo'} · {new Date(a.dueAt).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
             <DailyChart daily={stats.daily} />
           </>
         )}

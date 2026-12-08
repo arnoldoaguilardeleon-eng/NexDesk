@@ -1,5 +1,6 @@
 import { pool } from "../database/pg.js";
 import type { AuthContext } from "../types/auth.js";
+import { SLA_HOURS, computeSla } from "./sla.js";
 import { visibility } from "./tickets.js";
 
 const ACTIVE = ["open", "in_progress", "on_hold"];
@@ -12,7 +13,7 @@ export async function getStats(auth: AuthContext) {
   const params: unknown[] = [];
   const where = visibility(auth, params).join(" and ");
 
-  const [byStatus, byPriority, resolution, daily, byAssignee] = await Promise.all([
+  const [byStatus, byPriority, resolution, daily, byAssignee, slaRows] = await Promise.all([
     pool.query<{ status: string; n: number }>(
       `select status, count(*)::int as n from tickets where ${where} group by status`,
       params,
@@ -44,7 +45,44 @@ export async function getStats(auth: AuthContext) {
           [...params, ACTIVE],
         )
       : Promise.resolve({ rows: [] as { name: string | null; n: number }[] }),
+    pool.query<{
+      id: string;
+      number: string;
+      title: string;
+      priority: string;
+      status: string;
+      created_at: Date;
+      resolved_at: Date | null;
+      assignee_name: string | null;
+    }>(
+      `select id, number, title, priority, status, created_at, resolved_at,
+              (select full_name from users where id = tickets.assigned_to) as assignee_name
+         from tickets where ${where}
+        order by created_at desc
+        limit 5000`,
+      params,
+    ),
   ]);
+
+  const withSla = slaRows.rows.map((r) => ({ ...r, sla: computeSla(r) }));
+  const countState = (s: string) => withSla.filter((t) => t.sla.state === s).length;
+  const met = countState("met");
+  const missed = countState("missed");
+  const alerts = withSla
+    .filter((t) => t.sla.state === "breached" || t.sla.state === "at_risk")
+    .sort((a, b) =>
+      a.sla.state === b.sla.state ? a.sla.dueAt.localeCompare(b.sla.dueAt) : a.sla.state === "breached" ? -1 : 1,
+    )
+    .slice(0, 8)
+    .map((t) => ({
+      id: t.id,
+      number: Number(t.number),
+      title: t.title,
+      priority: t.priority,
+      state: t.sla.state,
+      dueAt: t.sla.dueAt,
+      assignee: t.assignee_name,
+    }));
 
   const status = Object.fromEntries(byStatus.rows.map((r) => [r.status, r.n])) as Record<string, number>;
   const count = (s: string) => status[s] ?? 0;
@@ -67,5 +105,14 @@ export async function getStats(auth: AuthContext) {
     avgResolutionHours: resolution.rows[0]?.avg_hours ?? null,
     resolvedWithDate: resolution.rows[0]?.n ?? 0,
     daily: daily.rows,
+    sla: {
+      targets: SLA_HOURS,
+      breached: countState("breached"),
+      atRisk: countState("at_risk"),
+      met,
+      missed,
+      compliancePct: met + missed > 0 ? Math.round((met / (met + missed)) * 100) : null,
+      alerts,
+    },
   };
 }

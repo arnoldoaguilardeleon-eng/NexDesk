@@ -2,6 +2,7 @@ import type { PoolClient } from "pg";
 import { pool } from "../database/pg.js";
 import type { AuthContext, Role } from "../types/auth.js";
 import { limitsForOrganization } from "./planLimits.js";
+import { computeSla } from "./sla.js";
 
 export const PRIORITIES = ["low", "medium", "high", "critical"] as const;
 export const STATUSES = ["open", "in_progress", "on_hold", "resolved", "closed"] as const;
@@ -142,7 +143,7 @@ export async function listTickets(auth: AuthContext, filters: ListTicketsFilters
       limit $${params.length}`,
     params,
   );
-  return rows;
+  return rows.map((r) => ({ ...r, sla: computeSla(r) }));
 }
 
 /** Devuelve 404 tanto si no existe como si no es visible, para no revelar que existe. */
@@ -237,6 +238,7 @@ export async function getTicketDetails(auth: AuthContext, id: string) {
     assignee_name: nameOf(ticket.assigned_to),
     comments: comments.rows,
     events,
+    sla: computeSla(ticket),
   };
 }
 

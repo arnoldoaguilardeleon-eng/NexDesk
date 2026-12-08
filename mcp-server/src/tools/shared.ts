@@ -46,6 +46,7 @@ export interface TicketRow {
   status: string;
   created_at: string;
   updated_at: string;
+  sla?: { state: string; dueAt: string; targetHours: number };
 }
 
 /** Devuelve solo los campos útiles para el modelo; en listados recorta la descripción. */
@@ -65,6 +66,7 @@ export function shapeTicket(row: TicketRow, maxDescription?: number) {
     assigned: row.assigned_to !== null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    sla: row.sla ? { state: row.sla.state, dueAt: row.sla.dueAt, targetHours: row.sla.targetHours } : undefined,
   };
 }
 

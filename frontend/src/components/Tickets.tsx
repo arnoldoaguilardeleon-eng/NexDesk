@@ -13,6 +13,22 @@ const STATUS_LABEL: Record<TicketStatus, string> = {
 }
 const PRIORITY_LABEL: Record<string, string> = { low: 'Baja', medium: 'Media', high: 'Alta', critical: 'Crítica' }
 const STATUSES = Object.keys(STATUS_LABEL) as TicketStatus[]
+const SLA_LABEL = {
+  ok: 'En tiempo',
+  at_risk: 'En riesgo',
+  breached: 'Vencido',
+  met: 'Cumplido',
+  missed: 'Incumplido',
+  none: 'Sin dato',
+}
+const SLA_COLOR = {
+  ok: 'text-slate-500',
+  at_risk: 'text-amber-600',
+  breached: 'text-red-600',
+  met: 'text-emerald-600',
+  missed: 'text-red-600',
+  none: 'text-slate-500',
+}
 
 interface Technician {
   id: string
@@ -164,6 +180,9 @@ export default function Tickets({ profile, onBack }: { profile: Profile; onBack:
                     </div>
                     <div className="mt-0.5 text-xs text-slate-500">
                       {STATUS_LABEL[t.status]} · {PRIORITY_LABEL[t.priority]} · {t.assignee_name ?? 'Sin asignar'}
+                      {(t.sla.state === 'at_risk' || t.sla.state === 'breached') && (
+                        <span className={`font-bold ${SLA_COLOR[t.sla.state]}`}> · SLA {SLA_LABEL[t.sla.state]}</span>
+                      )}
                     </div>
                   </button>
                 </li>
@@ -184,6 +203,10 @@ export default function Tickets({ profile, onBack }: { profile: Profile; onBack:
                     {fmt(detail.created_at)}
                   </p>
                   <p className="mt-3 whitespace-pre-wrap text-[15px]">{detail.description}</p>
+                  <p className="mt-2 text-xs text-slate-500">
+                    SLA: <span className={`font-bold ${SLA_COLOR[detail.sla.state]}`}>{SLA_LABEL[detail.sla.state]}</span> · objetivo{' '}
+                    {detail.sla.targetHours} h · vence {fmt(detail.sla.dueAt)}
+                  </p>
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">

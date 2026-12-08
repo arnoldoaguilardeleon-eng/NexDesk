@@ -9,7 +9,7 @@ export function registerGetTicketStats(server: McpServer, identity: InternalIden
     {
       title: "Estadísticas de tickets",
       description:
-        "Devuelve métricas de soporte: totales, tickets por estado y prioridad, tiempo promedio de resolución en horas, actividad de los últimos 30 días y, para administradores, la carga activa por técnico. Cubre solo los tickets que el usuario puede ver (administrador: toda la organización; técnico: los asignados; empleado: los suyos). Úsala para preguntas como cómo va el soporte o cuántos tickets hay abiertos. No recibe parámetros.",
+        "Devuelve métricas de soporte: totales, tickets por estado y prioridad, tiempo promedio de resolución en horas, actividad de los últimos 30 días, el cumplimiento de SLA (vencidos, en riesgo y tickets que requieren atención) y, para administradores, la carga activa por técnico. Cubre solo los tickets que el usuario puede ver (administrador: toda la organización; técnico: los asignados; empleado: los suyos). Úsala para preguntas como cómo va el soporte o cuántos tickets hay abiertos. No recibe parámetros.",
     },
     async () => {
       try {

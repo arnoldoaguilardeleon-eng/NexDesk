@@ -46,6 +46,13 @@ export interface ChatTurnResult {
 export type TicketStatus = 'open' | 'in_progress' | 'on_hold' | 'resolved' | 'closed'
 export type TicketPriority = 'low' | 'medium' | 'high' | 'critical'
 
+export type SlaState = 'ok' | 'at_risk' | 'breached' | 'met' | 'missed' | 'none'
+export interface Sla {
+  targetHours: number
+  dueAt: string
+  state: SlaState
+}
+
 /** GET /tickets */
 export interface Ticket {
   id: string
@@ -61,6 +68,7 @@ export interface Ticket {
   created_at: string
   updated_at: string
   resolved_at: string | null
+  sla: Sla
 }
 
 export interface TicketComment {
@@ -99,4 +107,21 @@ export interface Stats {
   avgResolutionHours: number | null
   resolvedWithDate: number
   daily: { day: string; created: number; resolved: number }[]
+  sla: {
+    targets: Record<string, number>
+    breached: number
+    atRisk: number
+    met: number
+    missed: number
+    compliancePct: number | null
+    alerts: {
+      id: string
+      number: number
+      title: string
+      priority: TicketPriority
+      state: SlaState
+      dueAt: string
+      assignee: string | null
+    }[]
+  }
 }
