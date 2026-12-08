@@ -65,8 +65,8 @@ async function main() {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
     check(
-      "listTools devuelve las 9 herramientas",
-      names.join(",") === "add_ticket_comment,assign_ticket,create_ticket,get_conversation_history,get_my_account,get_ticket_details,list_technicians,list_tickets,update_ticket_status",
+      "listTools devuelve las 10 herramientas",
+      names.join(",") === "add_ticket_comment,assign_ticket,create_ticket,get_conversation_history,get_my_account,get_ticket_details,get_ticket_stats,list_technicians,list_tickets,update_ticket_status",
       names.join(", "),
     );
   });

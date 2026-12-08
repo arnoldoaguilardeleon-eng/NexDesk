@@ -103,7 +103,7 @@ export async function createTicket(auth: AuthContext, input: CreateTicketInput, 
 }
 
 /** Condiciones de visibilidad comunes: organización + regla del rol. Se usa en listar y en detalle. */
-function visibility(auth: AuthContext, params: unknown[]): string[] {
+export function visibility(auth: AuthContext, params: unknown[]): string[] {
   params.push(auth.organizationId);
   const where = [`organization_id = $${params.length}`];
 

@@ -5,6 +5,7 @@ import { registerAssignTicket } from "./assignTicket.js";
 import { registerCreateTicket } from "./createTicket.js";
 import { registerGetConversationHistory } from "./getConversationHistory.js";
 import { registerGetMyAccount } from "./getMyAccount.js";
+import { registerGetTicketStats } from "./getTicketStats.js";
 import { registerGetTicketDetails } from "./getTicketDetails.js";
 import { registerListTechnicians } from "./listTechnicians.js";
 import { registerListTickets } from "./listTickets.js";
@@ -20,4 +21,5 @@ export function registerTools(server: McpServer, identity: InternalIdentity) {
   registerUpdateTicketStatus(server, identity);
   registerAssignTicket(server, identity);
   registerListTechnicians(server, identity);
+  registerGetTicketStats(server, identity);
 }

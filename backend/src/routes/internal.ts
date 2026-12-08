@@ -3,6 +3,7 @@ import type { Response } from "express";
 import { z } from "zod";
 import { requireInternalToken } from "../middleware/internalAuth.js";
 import { getMyAccount } from "../services/account.js";
+import { getStats } from "../services/stats.js";
 import { getMessages, listConversations } from "../services/conversations.js";
 import {
   MAX_COMMENT_LENGTH,
@@ -61,6 +62,14 @@ function handleError(err: unknown, res: Response) {
 router.get("/account", async (req, res) => {
   try {
     res.json(await getMyAccount(req.auth!));
+  } catch (err) {
+    handleError(err, res);
+  }
+});
+
+router.get("/stats", async (req, res) => {
+  try {
+    res.json(await getStats(req.auth!));
   } catch (err) {
     handleError(err, res);
   }

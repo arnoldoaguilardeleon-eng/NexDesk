@@ -122,6 +122,7 @@ function getAvailableTools(
     "update_ticket_status",
     "assign_ticket",
     "list_technicians",
+    "get_ticket_stats",
   ]);
 
   return tools.filter((tool) => {

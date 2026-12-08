@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ClipboardList, CreditCard, Loader2, LogOut, MessageSquarePlus, Send, Trash2, Users, Wrench } from 'lucide-react'
+import { ClipboardList, CreditCard, LayoutDashboard, Loader2, LogOut, MessageSquarePlus, Send, Trash2, Users, Wrench } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { apiFetch, ApiError } from '../lib/api'
 import type { ChatTurnResult, Conversation, Profile, Role, StoredMessage, ToolUse } from '../types'
@@ -54,10 +54,12 @@ export default function Chat({
   profile,
   onOpenMembers,
   onOpenTickets,
+  onOpenDashboard,
 }: {
   profile: Profile
   onOpenMembers: () => void
   onOpenTickets: () => void
+  onOpenDashboard: () => void
 }) {
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -296,6 +298,12 @@ export default function Chat({
         <div className="border-t border-white/10 p-4 text-sm">
           <div className="truncate font-bold text-white">{profile.fullName}</div>
           <div className="mt-1 truncate text-xs text-night-text/70">{profile.email}</div>
+          <button
+            onClick={onOpenDashboard}
+            className="mt-3 flex items-center gap-2 text-xs font-medium text-night-text transition-colors duration-200 hover:text-white"
+          >
+            <LayoutDashboard className="size-3" /> Panel
+          </button>
           <button
             onClick={onOpenTickets}
             className="mt-3 flex items-center gap-2 text-xs font-medium text-night-text transition-colors duration-200 hover:text-white"

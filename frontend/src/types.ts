@@ -88,3 +88,15 @@ export interface TicketDetails extends Ticket {
   comments: TicketComment[]
   events: TicketEvent[]
 }
+
+/** GET /stats */
+export interface Stats {
+  scope: 'organization' | 'assigned' | 'mine'
+  totals: { total: number; active: number; resolved: number; unassigned: number | null }
+  byStatus: { status: TicketStatus; count: number }[]
+  byPriority: { priority: TicketPriority; count: number }[]
+  byAssignee: { name: string; count: number }[]
+  avgResolutionHours: number | null
+  resolvedWithDate: number
+  daily: { day: string; created: number; resolved: number }[]
+}
