@@ -40,7 +40,10 @@ NexDesk está desplegado en producción (Vercel y Render) con Stripe en modo de 
 - Ejecución de herramientas MCP desde el chatbot.
 - Suscripción Pro de $199 MXN mensuales mediante Stripe Checkout en modo de prueba.
 - Verificación de firmas de webhooks y sincronización de suscripciones y pagos.
-- Frontend inicial en React con inicio de sesión y chat.
+- Registro de organizaciones nuevas: quien se registra crea su organización con plan Free y queda como administrador.
+- Gestión de miembros por el administrador (alta y baja de empleados y técnicos) con límite de usuarios según el plan.
+- Límites por plan (usuarios, tickets al mes y mensajes de chat al día).
+- Frontend en React con inicio de sesión, registro, chat (con borrado de conversaciones) y pantalla de miembros.
 
 ### Herramientas MCP
 
@@ -67,9 +70,12 @@ NexDesk define tres roles por organización: `employee`, `technician` y `admin`.
 | Ver tickets | Los que reportó | Los asignados a él | Todos los de su organización |
 | Comentar un ticket | En los que reportó | En los asignados a él | En los de su organización |
 | Ver su historial de chat | Solo el propio | Solo el propio | Solo el propio |
+| Agregar o quitar miembros | No (403) | No (403) | Sí (no puede quitar administradores) |
 | Activar el plan Pro (Stripe Checkout) | No (403) | No (403) | Sí |
 
-Un ticket que no existe o que el usuario no puede ver responde «no encontrado», también si pertenece a otra organización. Cambiar el estado de un ticket y asignarlo no están implementados. Los usuarios se dan de alta manualmente en Supabase; la aplicación no incluye registro ni invitación de usuarios.
+Un ticket que no existe o que el usuario no puede ver responde «no encontrado», también si pertenece a otra organización. Cambiar el estado de un ticket y asignarlo no están implementados.
+
+Altas de usuarios: cualquier persona puede registrarse y crear su propia organización (queda como `admin` de esa organización; el rol nunca lo decide el cliente). Después, el administrador agrega empleados y técnicos desde la pantalla de miembros (`/members`, solo `admin`); el límite de usuarios del plan se valida en el servidor.
 
 ## 3. Arquitectura
 
@@ -206,6 +212,7 @@ Configura las variables necesarias:
 | `FRONTEND_ORIGIN`         | Dirección del frontend.                                                  |
 | `SUPABASE_URL`            | URL del proyecto Supabase.                                               |
 | `SUPABASE_ANON_KEY`       | Clave pública anon de Supabase.                                          |
+| `SUPABASE_SERVICE_ROLE_KEY` | Clave service_role de Supabase (opcional). Solo la usa el backend para crear las cuentas de los miembros; sin ella, `POST /members` responde 503. Nunca en el frontend. |
 | `DATABASE_URL`            | Cadena de conexión PostgreSQL.                                           |
 | `MONGODB_URI`             | Cadena de conexión de MongoDB Atlas.                                     |
 | `MONGODB_DB`              | Nombre de la base MongoDB (opcional). Por defecto, `nexdesk`.            |
@@ -302,10 +309,20 @@ Rutas autenticadas del chatbot:
 
 | Método | Ruta                               | Función                                    |
 | ------ | ---------------------------------- | ------------------------------------------ |
+| DELETE | `/chat/conversations/:id`          | Borra una conversación del usuario.        |
 | GET    | `/chat/conversations`              | Lista las conversaciones del usuario.      |
 | POST   | `/chat/conversations`              | Crea una conversación.                     |
 | GET    | `/chat/conversations/:id/messages` | Consulta los mensajes de una conversación. |
 | POST   | `/chat/conversations/:id/messages` | Envía un mensaje al asistente.             |
+
+### Registro y miembros
+
+| Método | Ruta | Función |
+| --- | --- | --- |
+| POST | `/register` | Crea organización, usuario, membresía `admin` y suscripción Free en una transacción. Exige sesión válida de Supabase. 409 si la cuenta ya tiene organización. |
+| GET | `/members` | Lista los miembros de la organización y el límite del plan (solo `admin`). |
+| POST | `/members` | Crea la cuenta y agrega un `employee` o `technician`. 403 si se alcanza el límite del plan, 409 si el correo ya existe (solo `admin`). |
+| DELETE | `/members/:userId` | Quita a un miembro de la organización; no permite quitar administradores (solo `admin`). |
 
 ## 9. Integración de Stripe
 
@@ -441,15 +458,14 @@ Los resultados deben interpretarse de acuerdo con el alcance de cada prueba. Las
 | Tickets mensuales (por organización)   | 30     | 200          |
 | Mensajes de chatbot por día y usuario  | 20     | 100          |
 
-El backend aplica el tope de tickets al crear un ticket (403) y el de mensajes diarios al enviar un mensaje al chat (429). Solo una suscripción Pro activa recibe los límites Pro. El límite de usuarios aún no se aplica porque no existe una ruta para agregar miembros.
+El backend aplica el tope de tickets al crear un ticket (403), el de mensajes diarios al enviar un mensaje al chat (429) y el de usuarios al agregar un miembro (403). Solo una suscripción Pro activa recibe los límites Pro.
 
 ## 12. Limitaciones actuales
 
 - NexDesk está desplegado en producción en Vercel y Render mediante sus planes gratuitos, con Stripe en modo de prueba; no se procesan cobros reales. El modo real está bloqueado por diseño y su configuración futura se describe en la sección 9. Los detalles y verificaciones del despliegue se describen en [docs/AVANCE-3.md](docs/AVANCE-3.md).
 - Render Free se duerme tras unos 15 minutos sin tráfico; la primera petición puede tardar cerca de un minuto.
-- El límite de usuarios de los planes Free y Pro no se aplica todavía (no hay ruta para agregar miembros); los de tickets y mensajes sí.
 - No se soportan usuarios con múltiples organizaciones.
-- No hay registro ni invitación de usuarios: se dan de alta manualmente en Supabase. Tampoco existen el cambio de estado ni la asignación de tickets.
+- No hay invitaciones por correo: el administrador crea la cuenta del miembro con una contraseña inicial. Tampoco existen el cambio de estado ni la asignación de tickets.
 - La integración de Gemini se probó manualmente, no con una batería automatizada.
 - Stripe: en la nube se verificaron la entrega del webhook (400 con firma inválida y 200 con un evento sintético) y un checkout completo con tarjeta de prueba que cambió el plan de una organización a Pro. El pago fallido, la cancelación y el 409 solo se probaron en local.
 - Pendiente de verificar en la nube: el técnico asignado que comenta su ticket, `add_ticket_comment` desde el chat desplegado y el login como técnico.
@@ -468,4 +484,4 @@ El backend aplica el tope de tickets al crear un ticket (403) y el de mensajes d
 **Grupo:** 8AA.
 **Integrante:** Arnoldo.
 
-**Importante:** este README describe el estado actual del proyecto: una aplicación desplegada en producción, en Vercel y Render, con Stripe en modo de prueba. No afirma que NexDesk procese cobros reales ni que los límites de suscripción estén completamente implementados.
+**Importante:** este README describe el estado actual del proyecto: una aplicación desplegada en producción, en Vercel y Render, con Stripe en modo de prueba. No afirma que NexDesk procese cobros reales.
