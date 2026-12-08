@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { CreditCard, Loader2, LogOut, MessageSquarePlus, Send, Trash2, Wrench } from 'lucide-react'
+import { CreditCard, Loader2, LogOut, MessageSquarePlus, Send, Trash2, Users, Wrench } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { apiFetch, ApiError } from '../lib/api'
 import type { ChatTurnResult, Conversation, Profile, Role, StoredMessage, ToolUse } from '../types'
@@ -50,7 +50,7 @@ function toUi(rows: StoredMessage[]): UiMessage[] {
   )
 }
 
-export default function Chat({ profile }: { profile: Profile }) {
+export default function Chat({ profile, onOpenMembers }: { profile: Profile; onOpenMembers: () => void }) {
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
   const [messages, setMessages] = useState<UiMessage[]>([])
@@ -288,6 +288,14 @@ export default function Chat({ profile }: { profile: Profile }) {
         <div className="border-t border-white/10 p-4 text-sm">
           <div className="truncate font-bold text-white">{profile.fullName}</div>
           <div className="mt-1 truncate text-xs text-night-text/70">{profile.email}</div>
+          {profile.role === 'admin' && (
+            <button
+              onClick={onOpenMembers}
+              className="mt-3 flex items-center gap-2 text-xs font-medium text-night-text transition-colors duration-200 hover:text-white"
+            >
+              <Users className="size-3" /> Miembros
+            </button>
+          )}
           <button
             onClick={() => supabase.auth.signOut()}
             className="mt-3 flex items-center gap-2 text-xs font-medium text-night-text transition-colors duration-200 hover:text-white"

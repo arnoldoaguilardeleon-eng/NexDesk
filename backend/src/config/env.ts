@@ -22,6 +22,8 @@ const schema = z.object({
   STRIPE_SECRET_KEY: blankAsUndefined(z.string().min(1).optional()),
   STRIPE_WEBHOOK_SECRET: blankAsUndefined(z.string().min(1).optional()),
   STRIPE_PRO_PRICE_ID: blankAsUndefined(z.string().min(1).optional()),
+  // Solo para que un administrador cree cuentas de miembros (POST /members). Nunca debe llegar al frontend.
+  SUPABASE_SERVICE_ROLE_KEY: blankAsUndefined(z.string().min(1).optional()),
 });
 
 const parsed = schema.safeParse(process.env);
