@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowLeft, Loader2 } from 'lucide-react'
+import { ArrowLeft, Columns3, Loader2 } from 'lucide-react'
 import { apiFetch, ApiError } from '../lib/api'
 import type { Profile, Ticket, TicketDetails, TicketStatus } from '../types'
 
@@ -43,11 +43,21 @@ function fmt(d: string): string {
   return new Date(d).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })
 }
 
-export default function Tickets({ profile, onBack }: { profile: Profile; onBack: () => void }) {
+export default function Tickets({
+  profile,
+  onBack,
+  initialId,
+  onOpenBoard,
+}: {
+  profile: Profile
+  onBack: () => void
+  initialId?: string | null
+  onOpenBoard: () => void
+}) {
   const [tickets, setTickets] = useState<Ticket[]>([])
   const [filter, setFilter] = useState<TicketStatus | ''>('')
   const [loading, setLoading] = useState(true)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(initialId ?? null)
   const [detail, setDetail] = useState<TicketDetails | null>(null)
   const [technicians, setTechnicians] = useState<Technician[]>([])
   const [comment, setComment] = useState('')
@@ -145,9 +155,14 @@ export default function Tickets({ profile, onBack }: { profile: Profile; onBack:
   return (
     <div className="min-h-screen bg-page p-4 text-ink">
       <div className="mx-auto max-w-6xl space-y-4">
-        <button onClick={onBack} className="flex items-center gap-2 text-sm text-slate-600 hover:text-slate-900">
-          <ArrowLeft className="size-4" /> Volver al chat
-        </button>
+        <div className="flex items-center justify-between">
+          <button onClick={onBack} className="flex items-center gap-2 text-sm text-slate-600 hover:text-slate-900">
+            <ArrowLeft className="size-4" /> Volver al chat
+          </button>
+          <button onClick={onOpenBoard} className="flex items-center gap-2 text-sm text-slate-600 hover:text-slate-900">
+            <Columns3 className="size-4" /> Ver tablero
+          </button>
+        </div>
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <div className="rounded-panel border border-line bg-white p-5 shadow-card">
