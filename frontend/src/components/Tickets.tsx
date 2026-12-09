@@ -227,7 +227,7 @@ export default function Tickets({
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="block text-sm font-medium">
                     Estado
-                    {canChangeStatus ? (
+                    {canChangeStatus && (detail.status !== 'closed' || isAdmin) ? (
                       <select
                         value={detail.status}
                         disabled={busy}
@@ -241,7 +241,12 @@ export default function Tickets({
                         ))}
                       </select>
                     ) : (
-                      <div className="mt-1.5 text-[15px]">{STATUS_LABEL[detail.status]}</div>
+                      <div className="mt-1.5 text-[15px]">
+                        {STATUS_LABEL[detail.status]}
+                        {canChangeStatus && detail.status === 'closed' && (
+                          <span className="mt-1 block text-xs text-slate-500">Solo un administrador puede reabrirlo</span>
+                        )}
+                      </div>
                     )}
                   </label>
                   <label className="block text-sm font-medium">

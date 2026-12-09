@@ -260,6 +260,9 @@ export async function updateTicketStatus(auth: AuthContext, id: string, status: 
     const found = await client.query(`select ${COLUMNS} from tickets where ${where.join(" and ")} for update`, params);
     const current = found.rows[0];
     if (!current) throw new ServiceError(404, "Ticket no encontrado");
+    if (current.status === "closed" && status !== "closed" && auth.role !== "admin") {
+      throw new ServiceError(403, "Solo un administrador puede reabrir un ticket cerrado");
+    }
     if (current.status === status) {
       await client.query("commit");
       return current;

@@ -34,6 +34,8 @@ export default function Board({ profile, onBack, onOpenList, onOpenTicket }: Pro
 
   // Solo administradores y técnicos cambian el estado; el servidor lo vuelve a validar.
   const canMove = profile.role !== 'employee'
+  // Un ticket cerrado solo lo reabre un administrador.
+  const movable = (t: Ticket) => canMove && (t.status !== 'closed' || profile.role === 'admin')
 
   const load = useCallback(async () => {
     setTickets(await apiFetch<Ticket[]>('/tickets?limit=100'))
@@ -110,14 +112,14 @@ export default function Board({ profile, onBack, onOpenList, onOpenTicket }: Pro
                     {items.map((t) => (
                       <li
                         key={t.id}
-                        draggable={canMove}
+                        draggable={movable(t)}
                         onDragStart={() => setDragId(t.id)}
                         onDragEnd={() => {
                           setDragId(null)
                           setOverCol(null)
                         }}
                         className={`rounded-card border border-line border-l-4 bg-white p-3 text-sm shadow-card ${PRIORITY_BORDER[t.priority] ?? ''} ${
-                          canMove ? 'cursor-grab active:cursor-grabbing' : ''
+                          movable(t) ? 'cursor-grab active:cursor-grabbing' : ''
                         } ${dragId === t.id ? 'opacity-50' : ''}`}
                       >
                         <button onClick={() => onOpenTicket(t.id)} className="w-full text-left">
@@ -130,7 +132,7 @@ export default function Board({ profile, onBack, onOpenList, onOpenTicket }: Pro
                             {t.sla.state === 'at_risk' && <span className="font-bold text-amber-600"> · SLA en riesgo</span>}
                           </div>
                         </button>
-                        {canMove && (
+                        {movable(t) && (
                           <select
                             value={t.status}
                             onChange={(e) => void move(t.id, e.target.value as TicketStatus)}
