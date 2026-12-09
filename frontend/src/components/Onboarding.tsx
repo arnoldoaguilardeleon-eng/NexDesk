@@ -34,7 +34,7 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
         className="w-full max-w-md space-y-5 rounded-panel border border-line bg-white p-8 shadow-card"
       >
         <div>
-          <h1 className="text-3xl font-black leading-tight text-ink">Crea tu organización</h1>
+          <h1 className="text-3xl font-semibold leading-tight text-ink">Crea tu organización</h1>
           <p className="mt-1 text-[15px] leading-relaxed text-slate-500">
             Serás el administrador y empezarás con el plan Free.
           </p>
@@ -65,7 +65,7 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
         <button
           type="submit"
           disabled={loading}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-brand px-5 text-[15px] font-bold text-white transition-colors duration-200 hover:bg-brand-strong disabled:opacity-60"
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-action px-5 text-[15px] font-semibold text-white transition-colors duration-200 hover:bg-action-hover disabled:opacity-60"
         >
           {loading && <Loader2 className="size-4 animate-spin" />}
           Crear organización

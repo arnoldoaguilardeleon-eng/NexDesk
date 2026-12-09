@@ -164,10 +164,10 @@ export default function Tickets({
   }
 
   return (
-    <div className="min-h-screen bg-page p-4 text-ink">
+    <div className="p-4 text-ink md:p-8">
       <div className="mx-auto max-w-6xl space-y-4">
-        <div className="flex items-center justify-between">
-          <button onClick={onBack} className="flex items-center gap-2 text-sm text-slate-600 hover:text-slate-900">
+        <div className="hidden">
+          <button onClick={onBack} className="hidden items-center gap-2 text-sm text-slate-600 hover:text-slate-900">
             <ArrowLeft className="size-4" /> Volver al chat
           </button>
           <button onClick={onOpenBoard} className="flex items-center gap-2 text-sm text-slate-600 hover:text-slate-900">
@@ -178,7 +178,7 @@ export default function Tickets({
         <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <div className="rounded-panel border border-line bg-white p-5 shadow-card">
             <div className="flex items-center justify-between gap-3">
-              <h1 className="text-xl font-black">Tickets</h1>
+              <h1 className="text-xl font-semibold">Tickets</h1>
               <select
                 value={filter}
                 onChange={(e) => setFilter(e.target.value as TicketStatus | '')}
@@ -201,13 +201,13 @@ export default function Tickets({
                     onClick={() => setSelectedId(t.id)}
                     className={`w-full py-3 text-left transition-colors duration-200 hover:bg-page ${selectedId === t.id ? 'bg-brand-soft' : ''}`}
                   >
-                    <div className="truncate font-bold">
+                    <div className="truncate font-semibold">
                       #{t.number} · {t.title}
                     </div>
                     <div className="mt-0.5 text-xs text-slate-500">
                       {STATUS_LABEL[t.status]} · {PRIORITY_LABEL[t.priority]} · {t.assignee_name ?? 'Sin asignar'}
                       {(t.sla.state === 'at_risk' || t.sla.state === 'breached') && (
-                        <span className={`font-bold ${SLA_COLOR[t.sla.state]}`}> · SLA {SLA_LABEL[t.sla.state]}</span>
+                        <span className={`font-semibold ${SLA_COLOR[t.sla.state]}`}> · SLA {SLA_LABEL[t.sla.state]}</span>
                       )}
                     </div>
                   </button>
@@ -221,7 +221,7 @@ export default function Tickets({
             {detail && (
               <div className="space-y-4">
                 <div>
-                  <h2 className="text-xl font-black">
+                  <h2 className="text-xl font-semibold">
                     #{detail.number} · {detail.title}
                   </h2>
                   <p className="mt-1 text-xs text-slate-500">
@@ -230,7 +230,7 @@ export default function Tickets({
                   </p>
                   <p className="mt-3 whitespace-pre-wrap text-[15px]">{detail.description}</p>
                   <p className="mt-2 text-xs text-slate-500">
-                    SLA: <span className={`font-bold ${SLA_COLOR[detail.sla.state]}`}>{SLA_LABEL[detail.sla.state]}</span> · objetivo{' '}
+                    SLA: <span className={`font-semibold ${SLA_COLOR[detail.sla.state]}`}>{SLA_LABEL[detail.sla.state]}</span> · objetivo{' '}
                     {detail.sla.targetHours} h · vence {fmt(detail.sla.dueAt)}
                   </p>
                 </div>
@@ -283,7 +283,7 @@ export default function Tickets({
                 </div>
 
                 <div>
-                  <h3 className="text-sm font-black">Actividad</h3>
+                  <h3 className="text-sm font-semibold">Actividad</h3>
                   <ul className="mt-2 space-y-2">
                     {timeline.map((item) =>
                       item.kind === 'comment' ? (
@@ -314,7 +314,7 @@ export default function Tickets({
                   <button
                     type="submit"
                     disabled={busy}
-                    className="h-11 rounded-full bg-brand px-5 text-[15px] font-bold text-white hover:bg-brand-strong disabled:opacity-60"
+                    className="h-11 rounded-full bg-action px-5 text-[15px] font-semibold text-white hover:bg-action-hover disabled:opacity-60"
                   >
                     Comentar
                   </button>

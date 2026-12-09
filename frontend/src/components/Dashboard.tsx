@@ -28,7 +28,7 @@ function Card({ label, value, hint }: { label: string; value: string | number; h
   return (
     <div className="rounded-card border border-line bg-white p-4 shadow-card">
       <div className="text-xs font-medium text-slate-500">{label}</div>
-      <div className="mt-1 text-3xl font-black">{value}</div>
+      <div className="mt-1 text-3xl font-semibold">{value}</div>
       {hint && <div className="mt-1 text-xs text-slate-500">{hint}</div>}
     </div>
   )
@@ -38,14 +38,14 @@ function BarList({ title, items }: { title: string; items: { label: string; valu
   const max = Math.max(1, ...items.map((i) => i.value))
   return (
     <div className="rounded-panel border border-line bg-white p-5 shadow-card">
-      <h2 className="text-sm font-black">{title}</h2>
+      <h2 className="text-sm font-semibold">{title}</h2>
       {items.length === 0 && <p className="mt-3 text-sm text-slate-500">Sin datos.</p>}
       <ul className="mt-3 space-y-2.5">
         {items.map((i) => (
           <li key={i.label}>
             <div className="flex justify-between text-xs">
               <span className="truncate">{i.label}</span>
-              <span className="font-bold">{i.value}</span>
+              <span className="font-semibold">{i.value}</span>
             </div>
             <div className="mt-1 h-2 rounded-full bg-page">
               <div className="h-2 rounded-full bg-brand" style={{ width: `${(i.value / max) * 100}%` }} />
@@ -67,7 +67,7 @@ function DailyChart({ daily }: { daily: Stats['daily'] }) {
   return (
     <div className="rounded-panel border border-line bg-white p-5 shadow-card">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-black">Últimos 30 días</h2>
+        <h2 className="text-sm font-semibold">Últimos 30 días</h2>
         <div className="flex gap-3 text-xs text-slate-500">
           <span className="flex items-center gap-1">
             <span className="size-2 rounded-full bg-brand" /> Creados
@@ -108,13 +108,13 @@ export default function Dashboard({ profile, onBack }: { profile: Profile; onBac
   }, [])
 
   return (
-    <div className="min-h-screen bg-page p-4 text-ink">
+    <div className="p-4 text-ink md:p-8">
       <div className="mx-auto max-w-5xl space-y-4">
-        <button onClick={onBack} className="flex items-center gap-2 text-sm text-slate-600 hover:text-slate-900">
+        <button onClick={onBack} className="hidden items-center gap-2 text-sm text-slate-600 hover:text-slate-900">
           <ArrowLeft className="size-4" /> Volver al chat
         </button>
         <div>
-          <h1 className="text-2xl font-black">Panel de soporte</h1>
+          <h1 className="text-2xl font-semibold">Panel de soporte</h1>
           {stats && (
             <p className="text-sm text-slate-500">
               {SCOPE_LABEL[stats.scope]} · {profile.fullName}
@@ -146,7 +146,7 @@ export default function Dashboard({ profile, onBack }: { profile: Profile; onBac
               <BarList title="Carga activa por técnico" items={stats.byAssignee.map((a) => ({ label: a.name, value: a.count }))} />
             )}
             <div className="rounded-panel border border-line bg-white p-5 shadow-card">
-              <h2 className="text-sm font-black">Cumplimiento de SLA</h2>
+              <h2 className="text-sm font-semibold">Cumplimiento de SLA</h2>
               <p className="mt-1 text-xs text-slate-500">
                 Objetivo de resolución:{' '}
                 {(['critical', 'high', 'medium', 'low'] as const)
@@ -167,13 +167,13 @@ export default function Dashboard({ profile, onBack }: { profile: Profile; onBac
                   {stats.sla.alerts.map((a) => (
                     <li key={a.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                       <span className="min-w-0 truncate">
-                        <span className="font-bold">#{a.number}</span> · {a.title}
+                        <span className="font-semibold">#{a.number}</span> · {a.title}
                         <span className="text-xs text-slate-500">
                           {' '}
                           · {PRIORITY_LABEL[a.priority]} · {a.assignee ?? 'Sin asignar'}
                         </span>
                       </span>
-                      <span className={`shrink-0 text-xs font-bold ${a.state === 'breached' ? 'text-red-600' : 'text-amber-600'}`}>
+                      <span className={`shrink-0 text-xs font-semibold ${a.state === 'breached' ? 'text-red-600' : 'text-amber-600'}`}>
                         {a.state === 'breached' ? 'Vencido' : 'En riesgo'} · {new Date(a.dueAt).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })}
                       </span>
                     </li>

@@ -120,14 +120,14 @@ export default function Members({ onBack }: { onBack: () => void }) {
     'mt-1.5 h-11 w-full rounded-full border border-line bg-white px-4 text-[15px] outline-none transition-colors duration-200 focus:border-brand'
 
   return (
-    <div className="min-h-screen bg-page p-4 text-ink">
+    <div className="p-4 text-ink md:p-8">
       <div className="mx-auto max-w-2xl space-y-6">
-        <button onClick={onBack} className="flex items-center gap-2 text-sm text-slate-600 hover:text-slate-900">
+        <button onClick={onBack} className="hidden items-center gap-2 text-sm text-slate-600 hover:text-slate-900">
           <ArrowLeft className="size-4" /> Volver al chat
         </button>
 
         <form onSubmit={onRenameOrg} className="space-y-4 rounded-panel border border-line bg-white p-6 shadow-card">
-          <h2 className="text-lg font-black">Organización</h2>
+          <h2 className="text-lg font-semibold">Organización</h2>
           <label className="block text-sm font-medium">
             Nombre
             <input required minLength={2} maxLength={100} value={orgName} onChange={(e) => setOrgName(e.target.value)} className={input} />
@@ -136,7 +136,7 @@ export default function Members({ onBack }: { onBack: () => void }) {
           <button
             type="submit"
             disabled={orgBusy || orgName.trim() === orgSaved}
-            className="flex h-11 items-center justify-center gap-2 rounded-full bg-brand px-5 text-[15px] font-bold text-white transition-colors duration-200 hover:bg-brand-strong disabled:opacity-60"
+            className="flex h-11 items-center justify-center gap-2 rounded-full bg-action px-5 text-[15px] font-semibold text-white transition-colors duration-200 hover:bg-action-hover disabled:opacity-60"
           >
             {orgBusy && <Loader2 className="size-4 animate-spin" />}
             Guardar
@@ -144,7 +144,7 @@ export default function Members({ onBack }: { onBack: () => void }) {
         </form>
 
         <div className="rounded-panel border border-line bg-white p-6 shadow-card">
-          <h1 className="text-2xl font-black">Miembros de la organización</h1>
+          <h1 className="text-2xl font-semibold">Miembros de la organización</h1>
           {data && (
             <p className="mt-1 text-sm text-slate-500">
               Plan {data.plan === 'pro' ? 'Pro' : 'Free'}: {data.members.length} de {data.limit} usuarios
@@ -155,7 +155,7 @@ export default function Members({ onBack }: { onBack: () => void }) {
             {data?.members.map((m) => (
               <li key={m.id} className="flex items-center justify-between gap-3 py-3">
                 <div className="min-w-0">
-                  <div className="truncate font-bold">{m.fullName}</div>
+                  <div className="truncate font-semibold">{m.fullName}</div>
                   <div className="truncate text-xs text-slate-500">
                     {m.email}
                     {m.role === 'admin' && ` · ${ROLE_LABEL.admin}`}
@@ -188,7 +188,7 @@ export default function Members({ onBack }: { onBack: () => void }) {
         </div>
 
         <form onSubmit={onAdd} className="space-y-4 rounded-panel border border-line bg-white p-6 shadow-card">
-          <h2 className="text-lg font-black">Agregar miembro</h2>
+          <h2 className="text-lg font-semibold">Agregar miembro</h2>
           <label className="block text-sm font-medium">
             Nombre
             <input required minLength={2} maxLength={100} value={fullName} onChange={(e) => setFullName(e.target.value)} className={input} />
@@ -212,7 +212,7 @@ export default function Members({ onBack }: { onBack: () => void }) {
           <button
             type="submit"
             disabled={saving}
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-brand px-5 text-[15px] font-bold text-white transition-colors duration-200 hover:bg-brand-strong disabled:opacity-60"
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-action px-5 text-[15px] font-semibold text-white transition-colors duration-200 hover:bg-action-hover disabled:opacity-60"
           >
             {saving && <Loader2 className="size-4 animate-spin" />}
             Agregar

@@ -1,30 +1,148 @@
 @import "tailwindcss";
 
+/*
+ * Tema claro (Vercel) por defecto y tema oscuro (estilo Mercury) con html[data-theme="dark"].
+ * Tailwind v4 genera cada utilidad con var(--color-…), así que cambiar las variables en el
+ * <html> cambia toda la app sin tocar los componentes.
+ */
 @theme {
-  --font-sans: "Roboto", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-page: #f6f8fb;
-  --color-ink: #172033;
-  --color-line: #dbe4f0;
-  --color-brand: #2563eb;
-  --color-brand-strong: #1d4ed8;
-  --color-brand-soft: #eaf2ff;
+  /* Grises neutros (slate de Tailwind es azulado) */
+  --color-slate-50: #fafafa;
+  --color-slate-100: #f2f2f2;
+  --color-slate-200: #ebebeb;
+  --color-slate-300: #d4d4d4;
+  --color-slate-400: #a1a1a1;
+  --color-slate-500: #737373;
+  --color-slate-600: #5c5c5c;
+  --color-slate-700: #404040;
+  --color-slate-800: #262626;
+  --color-slate-900: #171717;
+
+  --color-page: #fafafa;
+  --color-ink: #171717;
+  --color-line: #ebebeb;
+
+  --color-brand: #0a72ef;
+  --color-brand-strong: #0059c9;
+  --color-brand-soft: #eaf3ff;
+
+  /* Acción principal: negro en claro, casi blanco en oscuro */
+  --color-action: #171717;
+  --color-action-hover: #383838;
+
   --color-ok: #16a34a;
-  --color-ok-soft: #e9f8ef;
-  --color-night: #0f172a;
-  --color-night-text: #cbd5e1;
+  --color-ok-soft: #e7f8ee;
 
-  --radius-card: 20px;
-  --radius-card-lg: 24px;
-  --radius-panel: 28px;
+  --radius-card: 12px;
+  --radius-card-lg: 14px;
+  --radius-panel: 14px;
 
-  --shadow-card: 0 18px 44px rgba(15, 23, 42, 0.08);
-  --shadow-panel: 0 22px 54px rgba(15, 23, 42, 0.24);
+  /* Sombra como borde (Vercel): anillo fino + luz ambiental */
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-panel: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 8px 24px -6px rgba(0, 0, 0, 0.12);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Superficies: "white" es la superficie de tarjetas y barras; por eso text-white sobre bg-action queda oscuro */
+  --color-white: #1a1a21;
+  --color-page: #121217;
+  --color-ink: #ededf0;
+  --color-line: #2a2a33;
+
+  --color-slate-50: #1f1f27;
+  --color-slate-100: #24242d;
+  --color-slate-200: #2e2e38;
+  --color-slate-300: #464652;
+  --color-slate-400: #6f6f7d;
+  --color-slate-500: #9b9ba8;
+  --color-slate-600: #b3b3bf;
+  --color-slate-700: #cfcfd8;
+  --color-slate-800: #e2e2e8;
+  --color-slate-900: #ededf0;
+
+  --color-brand: #7b8cff;
+  --color-brand-strong: #a3afff;
+  --color-brand-soft: rgba(123, 140, 255, 0.14);
+
+  --color-action: #ededf0;
+  --color-action-hover: #ffffff;
+
+  --color-ok: #4ade80;
+  --color-ok-soft: rgba(74, 222, 128, 0.12);
+
+  /* Estados (avisos, errores, SLA) legibles sobre fondo oscuro */
+  --color-red-50: rgba(248, 113, 113, 0.12);
+  --color-red-200: rgba(248, 113, 113, 0.3);
+  --color-red-600: #f87171;
+  --color-red-700: #fca5a5;
+  --color-red-900: #fecaca;
+  --color-emerald-50: rgba(52, 211, 153, 0.12);
+  --color-emerald-600: #34d399;
+  --color-emerald-700: #6ee7b7;
+  --color-amber-500: #fbbf24;
+  --color-amber-600: #fbbf24;
+  --color-blue-50: rgba(123, 140, 255, 0.12);
+  --color-blue-200: rgba(123, 140, 255, 0.3);
+  --color-blue-800: #c7cdff;
+
+  --shadow-card: none;
+  --shadow-panel: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 12px 32px -8px rgba(0, 0, 0, 0.6);
+}
+
+html,
+body {
+  background: var(--color-page);
 }
 
 body {
   margin: 0;
-  background: var(--color-page);
   color: var(--color-ink);
   font-family: var(--font-sans);
+  font-feature-settings: "liga" 1;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+h1 {
+  letter-spacing: -0.04em;
+}
+
+/* Foco visible solo con teclado (no con el mouse) */
+button:focus-visible,
+a:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+/* Avatar con degradado tipo Vercel */
+.avatar {
+  background: linear-gradient(135deg, #0a72ef 0%, #7928ca 55%, #de1d8d 100%);
+  color: #fff;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
 }

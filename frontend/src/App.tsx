@@ -12,6 +12,8 @@ import Tickets from './components/Tickets'
 import Dashboard from './components/Dashboard'
 import Board from './components/Board'
 import Account from './components/Account'
+import Shell from './components/Shell'
+import type { View } from './components/Shell'
 
 function Spinner() {
   return (
@@ -28,7 +30,7 @@ export default function App() {
   const [profileError, setProfileError] = useState<string | null>(null)
   const [needsOnboarding, setNeedsOnboarding] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
-  const [view, setView] = useState<'chat' | 'members' | 'tickets' | 'dashboard' | 'board' | 'account'>('chat')
+  const [view, setView] = useState<View>('chat')
   const [focusTicketId, setFocusTicketId] = useState<string | null>(null)
   const [focusTicketNumber, setFocusTicketNumber] = useState<number | null>(null)
 
@@ -88,27 +90,34 @@ export default function App() {
   }
   if (!profile) return <Spinner />
 
-  if (view === 'members' && profile.role === 'admin') return <Members onBack={() => setView('chat')} />
-  if (view === 'tickets')
-    return (
+  function navigate(v: View) {
+    if (v === 'tickets') {
+      setFocusTicketId(null)
+      setFocusTicketNumber(null)
+    }
+    setView(v === 'members' && profile?.role !== 'admin' ? 'chat' : v)
+  }
+  const back = () => setView('chat')
+
+  let page
+  if (view === 'members' && profile.role === 'admin') page = <Members onBack={back} />
+  else if (view === 'tickets')
+    page = (
       <Tickets
+        key={`${focusTicketId ?? ''}-${focusTicketNumber ?? ''}`}
         profile={profile}
         initialId={focusTicketId}
         initialNumber={focusTicketNumber}
-        onBack={() => setView('chat')}
+        onBack={back}
         onOpenBoard={() => setView('board')}
       />
     )
-  if (view === 'board')
-    return (
+  else if (view === 'board')
+    page = (
       <Board
         profile={profile}
-        onBack={() => setView('chat')}
-        onOpenList={() => {
-          setFocusTicketId(null)
-          setFocusTicketNumber(null)
-          setView('tickets')
-        }}
+        onBack={back}
+        onOpenList={() => navigate('tickets')}
         onOpenTicket={(id) => {
           setFocusTicketId(id)
           setFocusTicketNumber(null)
@@ -116,31 +125,30 @@ export default function App() {
         }}
       />
     )
-  if (view === 'account')
-    return (
+  else if (view === 'account')
+    page = (
       <Account
         profile={profile}
-        onBack={() => setView('chat')}
+        onBack={back}
         onNameSaved={(fullName) => setProfile((p) => (p ? { ...p, fullName } : p))}
       />
     )
-  if (view === 'dashboard') return <Dashboard profile={profile} onBack={() => setView('chat')} />
+  else if (view === 'dashboard') page = <Dashboard profile={profile} onBack={back} />
+  else
+    page = (
+      <Chat
+        profile={profile}
+        onOpenTicketNumber={(n) => {
+          setFocusTicketId(null)
+          setFocusTicketNumber(n)
+          setView('tickets')
+        }}
+      />
+    )
+
   return (
-    <Chat
-      profile={profile}
-      onOpenMembers={() => setView('members')}
-      onOpenTickets={() => {
-        setFocusTicketId(null)
-        setFocusTicketNumber(null)
-        setView('tickets')
-      }}
-      onOpenTicketNumber={(n) => {
-        setFocusTicketId(null)
-        setFocusTicketNumber(n)
-        setView('tickets')
-      }}
-      onOpenDashboard={() => setView('dashboard')}
-      onOpenAccount={() => setView('account')}
-    />
+    <Shell profile={profile} view={view === 'members' && profile.role !== 'admin' ? 'chat' : view} onNavigate={navigate}>
+      {page}
+    </Shell>
   )
 }

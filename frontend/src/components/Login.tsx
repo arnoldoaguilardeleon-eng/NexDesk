@@ -40,10 +40,10 @@ export default function Login() {
         className="w-full max-w-md space-y-5 rounded-panel border border-line bg-white p-8 shadow-card"
       >
         <div>
-          <span className="inline-block rounded-full bg-brand-soft px-3 py-1 text-xs font-extrabold text-brand-strong">
+          <span className="inline-block rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-strong">
             MESA DE AYUDA
           </span>
-          <h1 className="mt-3 text-4xl font-black leading-tight text-ink">NexDesk</h1>
+          <h1 className="mt-3 text-4xl font-semibold leading-tight text-ink">NexDesk</h1>
           <p className="mt-1 text-[15px] leading-relaxed text-slate-500">
             {signup
               ? 'Crea tu cuenta y tu organización en el plan Free.'
@@ -78,7 +78,7 @@ export default function Login() {
         <button
           type="submit"
           disabled={loading}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-brand px-5 text-[15px] font-bold text-white transition-colors duration-200 hover:bg-brand-strong disabled:opacity-60"
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-action px-5 text-[15px] font-semibold text-white transition-colors duration-200 hover:bg-action-hover disabled:opacity-60"
         >
           {loading && <Loader2 className="size-4 animate-spin" />}
           {signup ? 'Crear cuenta' : 'Entrar'}

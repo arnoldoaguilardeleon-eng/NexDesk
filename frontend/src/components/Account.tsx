@@ -67,37 +67,37 @@ export default function Account({
   const input =
     'mt-1.5 h-11 w-full rounded-full border border-line bg-white px-4 text-[15px] outline-none transition-colors duration-200 focus:border-brand'
   const button =
-    'flex h-11 items-center justify-center gap-2 rounded-full bg-brand px-5 text-[15px] font-bold text-white transition-colors duration-200 hover:bg-brand-strong disabled:opacity-60'
+    'flex h-11 items-center justify-center gap-2 rounded-full bg-action px-5 text-[15px] font-semibold text-white transition-colors duration-200 hover:bg-action-hover disabled:opacity-60'
   const msg = (m: { ok: boolean; text: string } | null) =>
     m && <p className={`text-sm ${m.ok ? 'text-emerald-600' : 'text-red-600'}`}>{m.text}</p>
 
   return (
-    <div className="min-h-screen bg-page p-4 text-ink">
+    <div className="p-4 text-ink md:p-8">
       <div className="mx-auto max-w-2xl space-y-6">
-        <button onClick={onBack} className="flex items-center gap-2 text-sm text-slate-600 hover:text-slate-900">
+        <button onClick={onBack} className="hidden items-center gap-2 text-sm text-slate-600 hover:text-slate-900">
           <ArrowLeft className="size-4" /> Volver al chat
         </button>
 
         <div className="rounded-panel border border-line bg-white p-6 shadow-card">
-          <h1 className="text-2xl font-black">Mi perfil</h1>
+          <h1 className="text-2xl font-semibold">Mi perfil</h1>
           <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
             <div>
               <dt className="text-xs text-slate-500">Rol</dt>
-              <dd className="font-bold">{ROLE_LABEL[profile.role]}</dd>
+              <dd className="font-semibold">{ROLE_LABEL[profile.role]}</dd>
             </div>
             <div>
               <dt className="text-xs text-slate-500">Organización</dt>
-              <dd className="font-bold">{org?.name ?? '…'}</dd>
+              <dd className="font-semibold">{org?.name ?? '…'}</dd>
             </div>
             <div>
               <dt className="text-xs text-slate-500">Plan</dt>
-              <dd className="font-bold">{org ? (org.plan === 'pro' ? 'Pro' : 'Free') : '…'}</dd>
+              <dd className="font-semibold">{org ? (org.plan === 'pro' ? 'Pro' : 'Free') : '…'}</dd>
             </div>
           </dl>
         </div>
 
         <form onSubmit={saveName} className="space-y-4 rounded-panel border border-line bg-white p-6 shadow-card">
-          <h2 className="text-lg font-black">Datos personales</h2>
+          <h2 className="text-lg font-semibold">Datos personales</h2>
           <label className="block text-sm font-medium">
             Nombre
             <input required minLength={2} maxLength={100} value={fullName} onChange={(e) => setFullName(e.target.value)} className={input} />
@@ -114,7 +114,7 @@ export default function Account({
         </form>
 
         <form onSubmit={savePassword} className="space-y-4 rounded-panel border border-line bg-white p-6 shadow-card">
-          <h2 className="text-lg font-black">Cambiar contraseña</h2>
+          <h2 className="text-lg font-semibold">Cambiar contraseña</h2>
           <label className="block text-sm font-medium">
             Nueva contraseña
             <input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} className={input} />

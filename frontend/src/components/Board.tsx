@@ -62,10 +62,10 @@ export default function Board({ profile, onBack, onOpenList, onOpenTicket }: Pro
   }
 
   return (
-    <div className="min-h-screen bg-page p-4 text-ink">
+    <div className="p-4 text-ink md:p-8">
       <div className="mx-auto max-w-[1400px] space-y-4">
-        <div className="flex items-center justify-between">
-          <button onClick={onBack} className="flex items-center gap-2 text-sm text-slate-600 hover:text-slate-900">
+        <div className="hidden">
+          <button onClick={onBack} className="hidden items-center gap-2 text-sm text-slate-600 hover:text-slate-900">
             <ArrowLeft className="size-4" /> Volver al chat
           </button>
           <button onClick={onOpenList} className="flex items-center gap-2 text-sm text-slate-600 hover:text-slate-900">
@@ -73,7 +73,7 @@ export default function Board({ profile, onBack, onOpenList, onOpenTicket }: Pro
           </button>
         </div>
         <div>
-          <h1 className="text-2xl font-black">Tablero de tickets</h1>
+          <h1 className="text-2xl font-semibold">Tablero de tickets</h1>
           <p className="text-sm text-slate-500">
             {canMove ? 'Arrastra una tarjeta a otra columna para cambiar su estado.' : 'Vista de tus tickets por estado.'}
           </p>
@@ -103,9 +103,9 @@ export default function Board({ profile, onBack, onOpenList, onOpenTicket }: Pro
                     overCol === col.status ? 'border-brand bg-brand-soft' : 'border-line'
                   }`}
                 >
-                  <h2 className="flex items-center justify-between px-1 text-sm font-black">
+                  <h2 className="flex items-center justify-between px-1 text-sm font-semibold">
                     {col.label}
-                    <span className="rounded-full bg-page px-2 py-0.5 text-xs font-bold text-slate-600">{items.length}</span>
+                    <span className="rounded-full bg-page px-2 py-0.5 text-xs font-semibold text-slate-600">{items.length}</span>
                   </h2>
                   <ul className="mt-3 space-y-2">
                     {items.length === 0 && <li className="px-1 py-3 text-xs text-slate-400">Sin tickets</li>}
@@ -123,13 +123,13 @@ export default function Board({ profile, onBack, onOpenList, onOpenTicket }: Pro
                         } ${dragId === t.id ? 'opacity-50' : ''}`}
                       >
                         <button onClick={() => onOpenTicket(t.id)} className="w-full text-left">
-                          <div className="font-bold">
+                          <div className="font-semibold">
                             #{t.number} · {t.title}
                           </div>
                           <div className="mt-1 text-xs text-slate-500">
                             {PRIORITY_LABEL[t.priority]} · {t.assignee_name ?? 'Sin asignar'}
-                            {t.sla.state === 'breached' && <span className="font-bold text-red-600"> · SLA vencido</span>}
-                            {t.sla.state === 'at_risk' && <span className="font-bold text-amber-600"> · SLA en riesgo</span>}
+                            {t.sla.state === 'breached' && <span className="font-semibold text-red-600"> · SLA vencido</span>}
+                            {t.sla.state === 'at_risk' && <span className="font-semibold text-amber-600"> · SLA en riesgo</span>}
                           </div>
                         </button>
                         {movable(t) && (

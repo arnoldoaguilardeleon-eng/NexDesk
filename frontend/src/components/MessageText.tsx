@@ -26,7 +26,7 @@ function inline(text: string, onTicket: ((n: number) => void) | undefined, key: 
             key={k}
             type="button"
             onClick={() => onTicket(Number(part.slice(1)))}
-            className="font-bold text-brand underline-offset-2 hover:underline"
+            className="font-semibold text-brand underline-offset-2 hover:underline"
           >
             {part}
           </button>
@@ -74,7 +74,7 @@ export default function MessageText({ text, onOpenTicket }: { text: string; onOp
     const h = HEADING.exec(line)
     if (h) {
       blocks.push(
-        <p key={key} className="font-black">
+        <p key={key} className="font-semibold">
           {inline(h[1]!, onOpenTicket, key)}
         </p>,
       )
