@@ -10,6 +10,13 @@ export interface Profile {
   role: Role
 }
 
+/** GET /organization */
+export interface Organization {
+  id: string
+  name: string
+  plan: 'free' | 'pro'
+}
+
 /** GET /chat/conversations y POST /chat/conversations */
 export interface Conversation {
   id: string

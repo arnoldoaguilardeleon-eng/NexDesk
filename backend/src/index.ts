@@ -7,6 +7,7 @@ import { connectMongo, pingMongo } from "./database/mongo.js";
 import meRoutes from "./routes/me.js";
 import registerRoutes from "./routes/register.js";
 import membersRoutes from "./routes/members.js";
+import organizationRoutes from "./routes/organization.js";
 import ticketRoutes from "./routes/tickets.js";
 import statsRoutes from "./routes/stats.js";
 import chatRoutes from "./routes/chat.js";
@@ -44,6 +45,7 @@ app.get("/health", async (_req, res) => {
 app.use(meRoutes);
 app.use(registerRoutes);
 app.use(membersRoutes);
+app.use(organizationRoutes);
 app.use(ticketRoutes);
 app.use(statsRoutes);
 app.use("/chat", chatRoutes);

@@ -105,6 +105,65 @@ router.post("/members", async (req, res) => {
   }
 });
 
+/**
+ * Cambia el rol de un miembro entre empleado y técnico. No se toca a los administradores.
+ * Un técnico con tickets activos asignados no puede pasar a empleado: primero se reasignan.
+ */
+router.patch("/members/:userId", async (req, res) => {
+  const id = z.string().uuid().safeParse(req.params.userId);
+  if (!id.success) return res.status(400).json({ error: "Id de usuario inválido" });
+  const body = z.object({ role: z.enum(["employee", "technician"]) }).safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: "Datos inválidos", details: body.error.issues });
+
+  const organizationId = req.auth!.organizationId;
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const found = await client.query<{ role: string }>(
+      `select role from organization_members where organization_id = $1 and user_id = $2 for update`,
+      [organizationId, id.data],
+    );
+    const current = found.rows[0];
+    if (!current) {
+      await client.query("rollback");
+      return res.status(404).json({ error: "Miembro no encontrado" });
+    }
+    if (current.role === "admin") {
+      await client.query("rollback");
+      return res.status(403).json({ error: "No se puede cambiar el rol de un administrador" });
+    }
+    if (current.role === body.data.role) {
+      await client.query("commit");
+      return res.json({ id: id.data, role: current.role });
+    }
+    if (current.role === "technician") {
+      const active = await client.query<{ n: number }>(
+        `select count(*)::int as n from tickets
+          where organization_id = $1 and assigned_to = $2 and status in ('open', 'in_progress', 'on_hold')`,
+        [organizationId, id.data],
+      );
+      const n = active.rows[0]?.n ?? 0;
+      if (n > 0) {
+        await client.query("rollback");
+        return res.status(409).json({ error: `Reasigna primero sus ${n} ticket(s) activos antes de cambiarle el rol` });
+      }
+    }
+    await client.query(`update organization_members set role = $1 where organization_id = $2 and user_id = $3`, [
+      body.data.role,
+      organizationId,
+      id.data,
+    ]);
+    await client.query("commit");
+    res.json({ id: id.data, role: body.data.role });
+  } catch (err) {
+    await client.query("rollback").catch(() => {});
+    console.error("Error en PATCH /members:", err);
+    res.status(500).json({ error: "Error interno" });
+  } finally {
+    client.release();
+  }
+});
+
 /** Quita al miembro de la organización (no borra su cuenta ni su historial). No se puede quitar a un administrador. */
 router.delete("/members/:userId", async (req, res) => {
   const id = z.string().uuid().safeParse(req.params.userId);

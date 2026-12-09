@@ -11,6 +11,7 @@ import Members from './components/Members'
 import Tickets from './components/Tickets'
 import Dashboard from './components/Dashboard'
 import Board from './components/Board'
+import Account from './components/Account'
 
 function Spinner() {
   return (
@@ -27,7 +28,7 @@ export default function App() {
   const [profileError, setProfileError] = useState<string | null>(null)
   const [needsOnboarding, setNeedsOnboarding] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
-  const [view, setView] = useState<'chat' | 'members' | 'tickets' | 'dashboard' | 'board'>('chat')
+  const [view, setView] = useState<'chat' | 'members' | 'tickets' | 'dashboard' | 'board' | 'account'>('chat')
   const [focusTicketId, setFocusTicketId] = useState<string | null>(null)
 
   useEffect(() => {
@@ -111,6 +112,14 @@ export default function App() {
         }}
       />
     )
+  if (view === 'account')
+    return (
+      <Account
+        profile={profile}
+        onBack={() => setView('chat')}
+        onNameSaved={(fullName) => setProfile((p) => (p ? { ...p, fullName } : p))}
+      />
+    )
   if (view === 'dashboard') return <Dashboard profile={profile} onBack={() => setView('chat')} />
   return (
     <Chat
@@ -118,6 +127,7 @@ export default function App() {
       onOpenMembers={() => setView('members')}
       onOpenTickets={() => setView('tickets')}
       onOpenDashboard={() => setView('dashboard')}
+      onOpenAccount={() => setView('account')}
     />
   )
 }
