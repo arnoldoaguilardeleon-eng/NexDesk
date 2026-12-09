@@ -43,11 +43,19 @@ NexDesk está desplegado en producción (Vercel y Render) con Stripe en modo de 
 - Registro de organizaciones nuevas: quien se registra crea su organización con plan Free y queda como administrador.
 - Gestión de miembros por el administrador (alta y baja de empleados y técnicos) con límite de usuarios según el plan.
 - Límites por plan (usuarios, tickets al mes y mensajes de chat al día).
-- Frontend en React con inicio de sesión, registro, chat (con borrado de conversaciones) y pantalla de miembros.
+- Gestión de tickets: cambio de estado, asignación a técnicos, comentarios y reapertura controlada (solo un administrador reabre un ticket cerrado).
+- Historial de actividad de cada ticket (creación, cambios de estado y asignaciones), con quién lo hizo y si fue desde la interfaz o desde el asistente.
+- Seguimiento de SLA por prioridad (en tiempo, en riesgo, vencido, cumplido e incumplido).
+- Panel de soporte con métricas, gráficas y tickets que requieren atención, según el rol del usuario.
+- Tablero Kanban de tickets con arrastrar y soltar.
+- Administración de la organización (renombrarla y cambiar el rol de empleados y técnicos) y perfil de usuario (nombre y contraseña).
+- Chat con respuestas con formato, enlaces a tickets (`#16`) y preguntas de ejemplo según el rol.
+- Límite de peticiones en el registro y en el envío de mensajes del chat.
+- Frontend en React con inicio de sesión, registro, barra superior con pestañas (Asistente, Tickets, Tablero, Panel y Miembros), tema claro y oscuro, y pantallas de perfil y miembros.
 
 ### Herramientas MCP
 
-Actualmente se encuentran implementadas seis herramientas:
+Actualmente se encuentran implementadas diez herramientas. El asistente solo recibe las que el rol del usuario puede usar, y el backend vuelve a validar el permiso en cada llamada:
 
 | Herramienta                | Descripción                                                   |
 | -------------------------- | ------------------------------------------------------------- |
@@ -57,6 +65,10 @@ Actualmente se encuentran implementadas seis herramientas:
 | `get_conversation_history` | Recupera el historial de conversaciones.                      |
 | `get_ticket_details`       | Detalle de un ticket con sus comentarios, según los permisos del usuario. |
 | `add_ticket_comment`       | Agrega un comentario a un ticket visible para el usuario.                 |
+| `update_ticket_status`     | Cambia el estado de un ticket. Administrador (cualquiera) y técnico (los asignados a él); solo un administrador reabre un ticket cerrado. |
+| `assign_ticket`            | Asigna un ticket a un técnico o quita la asignación. Solo administrador. |
+| `list_technicians`         | Lista los técnicos de la organización para poder asignarles tickets. Solo administrador. |
+| `get_ticket_stats`         | Métricas de soporte y de SLA de los tickets que el usuario puede ver.     |
 
 La documentación de estas herramientas está disponible en [docs/MCP-TOOLS.md](docs/MCP-TOOLS.md).
 
@@ -71,11 +83,35 @@ NexDesk define tres roles por organización: `employee`, `technician` y `admin`.
 | Comentar un ticket | En los que reportó | En los asignados a él | En los de su organización |
 | Ver su historial de chat | Solo el propio | Solo el propio | Solo el propio |
 | Agregar o quitar miembros | No (403) | No (403) | Sí (no puede quitar administradores) |
+| Cambiar el rol de un miembro o renombrar la organización | No (403) | No (403) | Sí |
+| Cambiar el estado de un ticket | No (403) | Solo los asignados a él | Todos los de su organización |
+| Reabrir un ticket cerrado | No (403) | No (403) | Sí |
+| Asignar un ticket a un técnico | No (403) | No (403) | Sí |
+| Ver el panel de métricas y SLA | De sus tickets | De los asignados a él | De toda la organización |
+| Editar su nombre y su contraseña | Sí | Sí | Sí |
 | Activar el plan Pro (Stripe Checkout) | No (403) | No (403) | Sí |
 
-Un ticket que no existe o que el usuario no puede ver responde «no encontrado», también si pertenece a otra organización. Cambiar el estado de un ticket y asignarlo no están implementados.
+Un ticket que no existe o que el usuario no puede ver responde «no encontrado», también si pertenece a otra organización. El rol de un administrador no se puede cambiar, y un técnico con tickets activos asignados no puede pasar a empleado hasta que esos tickets se reasignen (409).
 
 Altas de usuarios: cualquier persona puede registrarse y crear su propia organización (queda como `admin` de esa organización; el rol nunca lo decide el cliente). Después, el administrador agrega empleados y técnicos desde la pantalla de miembros (`/members`, solo `admin`); el límite de usuarios del plan se valida en el servidor.
+
+### Tickets, historial y SLA
+
+**Ciclo de vida.** Un ticket nace `open` y puede pasar por `in_progress`, `on_hold`, `resolved` y `closed`. El administrador cambia el estado de cualquier ticket de su organización y el técnico solo el de los que tiene asignados; el empleado no puede. Un ticket cerrado solo lo reabre un administrador (un técnico recibe 403). Un trigger de la base de datos mantiene `tickets.resolved_at` cuando cambia el estado.
+
+**Asignación.** Solo un administrador asigna tickets. El técnico debe pertenecer a la misma organización y la asignación puede quitarse.
+
+**Historial de actividad.** La tabla `ticket_events` es de solo anexar (un trigger rechaza los `UPDATE`) y registra `created`, `status_changed`, `assigned` y `unassigned` (el tipo `priority_changed` está previsto en la tabla, pero ninguna operación lo genera todavía). Cada evento guarda quién lo hizo, su rol, el origen (`api` desde la interfaz o `mcp` desde el asistente) y los valores anterior y nuevo. Se escribe en la misma transacción que el cambio y se muestra en la actividad del ticket junto con los comentarios.
+
+**SLA.** El objetivo de resolución depende de la prioridad y se cuenta desde que se crea el ticket:
+
+| Prioridad | Crítica | Alta | Media | Baja |
+| --- | --- | --- | --- | --- |
+| Objetivo de resolución | 4 h | 8 h | 24 h | 72 h |
+
+Un ticket activo está **en tiempo**, **en riesgo** (consumió más del 75 % del plazo) o **vencido**. Un ticket resuelto o cerrado queda **cumplido** o **incumplido** según su fecha de resolución, o **sin dato** si no tiene `resolved_at` (los resueltos antes de aplicar la migración 002). Los objetivos están en `backend/src/services/sla.ts`.
+
+**Panel y tablero.** `GET /stats` calcula las métricas con la misma visibilidad que el listado de tickets: totales, tickets por estado y prioridad, tiempo medio de resolución (solo con tickets que tienen fecha de resolución), carga activa por técnico (solo administrador), cumplimiento de SLA con los tickets que requieren atención y actividad de los últimos 30 días. El tablero Kanban muestra los tickets por estado y permite cambiarlo arrastrando la tarjeta o con el selector de cada una; el servidor valida cada cambio con las mismas reglas.
 
 ## 3. Arquitectura
 
@@ -108,10 +144,10 @@ NexDesk utiliza dos bases de datos con responsabilidades diferentes:
 
 | Base de datos | Responsabilidad | Información almacenada |
 | --- | --- | --- |
-| PostgreSQL (Supabase) | Persistencia relacional principal y fuente de verdad de la aplicación. | Organizaciones, usuarios, membresías, tickets, comentarios, suscripciones, pagos y consumo diario del chat. |
+| PostgreSQL (Supabase) | Persistencia relacional principal y fuente de verdad de la aplicación. | Organizaciones, usuarios, membresías, tickets, comentarios, historial de actividad de los tickets, suscripciones, pagos y consumo diario del chat. |
 | MongoDB Atlas | Persistencia del historial conversacional. | Conversaciones y mensajes asociados a los identificadores del usuario y de la organización. |
 
-Las tablas principales de PostgreSQL son `organizations`, `users`, `organization_members`, `tickets`, `ticket_comments`, `subscriptions`, `payments` y `chat_usage_daily`.
+Las tablas principales de PostgreSQL son `organizations`, `users`, `organization_members`, `tickets`, `ticket_comments`, `ticket_events`, `subscriptions`, `payments` y `chat_usage_daily`.
 
 MongoDB almacena las conversaciones y sus mensajes. El backend valida la identidad del usuario, la organización y los permisos antes de consultar o modificar información. La separación de identificadores permite relacionar el historial con el usuario y la organización correspondientes.
 
@@ -136,6 +172,8 @@ La contrapartida de usar los planes gratuitos es que Render suspende los servici
 - Autorización por rol y organización en el backend, sin confiar en el cliente.
 - Validación de entradas con `zod` en la configuración, las rutas del chat y de tickets y el token interno.
 - CORS restringido al origen del frontend y cabeceras de seguridad con `helmet`.
+- Límite de peticiones en memoria: 10 registros por hora y por IP (`/register`) y 10 mensajes por minuto y por usuario en el chat, con respuesta 429 y cabecera `Retry-After`. Asume una sola instancia del backend, como en Render Free; con varias habría que moverlo a Redis o a la base de datos.
+- Contraseña mínima de 8 caracteres en el formulario de registro, al agregar miembros (validado en el servidor) y al cambiarla desde el perfil.
 - Secretos solo en variables de entorno: los `.env` están en `.gitignore` y el repositorio solo versiona los `.env.example`. El historial de Git no contiene claves ni contraseñas.
 - Token interno de corta duración (60 s) entre el backend y el servidor MCP, que el servidor verifica en cada petición.
 - Verificación de la firma de cada webhook de Stripe sobre el cuerpo original.
@@ -146,6 +184,7 @@ La contrapartida de usar los planes gratuitos es que Render suspende los servici
 ```
 NexDesk/
 ├── backend/
+│   ├── database/        (esquema y migraciones SQL)
 │   ├── scripts/
 │   └── src/
 │       ├── ai/
@@ -292,6 +331,27 @@ Este comando inicia los tres servicios en modo de desarrollo: backend, servidor 
 
 El backend dispone de `GET /health` para comprobar el estado de sus conexiones.
 
+### Migraciones
+
+El esquema base está en `backend/database/schema.sql`. La migración `backend/database/migrations/002_ticket_events_and_resolved_at.sql` agrega `tickets.resolved_at`, el trigger que lo mantiene y la tabla `ticket_events`; es necesaria para el cambio de estado, la asignación, el historial y el panel. Se aplica una sola vez, desde `backend/`:
+
+```
+npx tsx scripts/apply-migration.ts database/migrations/002_ticket_events_and_resolved_at.sql
+```
+
+Corre dentro de una transacción (si algo falla se revierte) y se detiene si la migración ya estaba aplicada. `002_rollback.sql` la revierte.
+
+### Datos de demostración
+
+Para que el panel, el tablero y el SLA tengan información, desde `backend/`:
+
+```
+npx tsx scripts/seed-demo.ts           # inserta unos 28 tickets en la organización de admin@test.com (no duplica por título)
+npx tsx scripts/seed-demo.ts --reset   # borra solo los tickets de la semilla y los vuelve a crear
+```
+
+Los tickets activos se crean con horas relativas a «ahora» para que el SLA se vea variado; con `--reset` el día de la demo quedan «frescos». La opción `--borrar-pruebas` elimina además los tickets cuyo título contiene «prueba».
+
 ### Guía rápida de revisión
 
 Quien revise el proyecto necesita sus propias claves de Supabase, MongoDB Atlas, Gemini y Stripe: el repositorio no incluye credenciales ni contraseñas.
@@ -302,6 +362,7 @@ Quien revise el proyecto necesita sus propias claves de Supabase, MongoDB Atlas,
 4. En el chat prueba «¿Quién soy y cuál es mi rol?» (usa `get_my_account`) y «Muéstrame mis tickets» (usa `list_tickets`). Como empleado, pedir crear un ticket usa `create_ticket` y crea un ticket real; a administradores y técnicos esa herramienta no se les ofrece.
 5. Pruebas automatizadas, desde `backend/`: `npm run test:chat:integration` y `npx tsx scripts/test-chat-loop.ts`. Las demás pruebas y sus salidas están en la tabla de la sección 10.
 6. Pagos: inicia sesión como administrador y activa el plan Pro con la tarjeta de prueba `4242 4242 4242 4242` (requiere Stripe CLI, sección 9).
+7. Tickets, tablero, panel y SLA: aplica la migración 002 y carga los datos de demostración (sección 7); después abre las pestañas Tickets, Tablero y Panel como administrador, técnico y empleado, y en el chat pregunta «¿Cómo va el soporte?» como administrador.
 
 ## 8. API del chat
 
@@ -315,6 +376,22 @@ Rutas autenticadas del chatbot:
 | GET    | `/chat/conversations/:id/messages` | Consulta los mensajes de una conversación. |
 | POST   | `/chat/conversations/:id/messages` | Envía un mensaje al asistente.             |
 
+### Tickets, estadísticas, organización y perfil
+
+| Método | Ruta | Función |
+| --- | --- | --- |
+| POST | `/tickets` | Crea un ticket (solo `employee`; 403 al alcanzar el tope mensual del plan). |
+| GET | `/tickets` | Lista los tickets visibles para el usuario, con su SLA. Parámetros opcionales: `status`, `priority` y `limit` (1 a 100; por defecto 20). |
+| GET | `/tickets/:id` | Detalle con comentarios, historial de actividad y SLA. 404 si no existe o no es visible. |
+| PATCH | `/tickets/:id/status` | Cambia el estado (administrador, o técnico en un ticket asignado a él). Solo un administrador reabre un ticket cerrado. |
+| PUT | `/tickets/:id/assignee` | Asigna un técnico o, con `assigneeId: null`, quita la asignación (solo `admin`). |
+| POST | `/tickets/:id/comments` | Agrega un comentario a un ticket visible para el usuario. |
+| GET | `/stats` | Métricas y SLA con la visibilidad del rol. |
+| GET | `/organization` | Nombre y plan de la organización del usuario. |
+| PATCH | `/organization` | Renombra la organización (solo `admin`). |
+| GET | `/me` | Perfil del usuario autenticado. |
+| PATCH | `/me` | Cambia el nombre del propio usuario. |
+
 ### Registro y miembros
 
 | Método | Ruta | Función |
@@ -322,6 +399,7 @@ Rutas autenticadas del chatbot:
 | POST | `/register` | Crea organización, usuario, membresía `admin` y suscripción Free en una transacción. Exige sesión válida de Supabase. 409 si la cuenta ya tiene organización. |
 | GET | `/members` | Lista los miembros de la organización y el límite del plan (solo `admin`). |
 | POST | `/members` | Crea la cuenta y agrega un `employee` o `technician`. 403 si se alcanza el límite del plan, 409 si el correo ya existe (solo `admin`). |
+| PATCH | `/members/:userId` | Cambia el rol entre `employee` y `technician`. 403 si el miembro es administrador; 409 si es un técnico con tickets activos asignados (solo `admin`). |
 | DELETE | `/members/:userId` | Quita a un miembro de la organización; no permite quitar administradores (solo `admin`). |
 
 ## 9. Integración de Stripe
@@ -444,8 +522,10 @@ Scripts de prueba disponibles:
 
 | Directorio   | Scripts                                                    |
 | ------------ | ---------------------------------------------------------- |
-| `backend`    | `test:mcp`, `test:mcp:resilience`, `test:chat:integration` |
+| `backend`    | `test:mcp`, `test:mcp:resilience`, `test:chat:integration`, `test:plan-limits` |
 | `mcp-server` | `test`, `test:tools`, `typecheck`, `probe`                 |
+
+`test:mcp` comprueba que el cliente descubra las diez herramientas. `test:plan-limits` verifica los límites del plan contra la base real (uso en el encabezado del script).
 
 Los resultados deben interpretarse de acuerdo con el alcance de cada prueba. Las pruebas manuales contra servicios externos no representan pruebas automatizadas de esos proveedores.
 
@@ -465,7 +545,11 @@ El backend aplica el tope de tickets al crear un ticket (403), el de mensajes di
 - NexDesk está desplegado en producción en Vercel y Render mediante sus planes gratuitos, con Stripe en modo de prueba; no se procesan cobros reales. El modo real está bloqueado por diseño y su configuración futura se describe en la sección 9. Los detalles y verificaciones del despliegue se describen en [docs/AVANCE-3.md](docs/AVANCE-3.md).
 - Render Free se duerme tras unos 15 minutos sin tráfico; la primera petición puede tardar cerca de un minuto.
 - No se soportan usuarios con múltiples organizaciones.
-- No hay invitaciones por correo: el administrador crea la cuenta del miembro con una contraseña inicial. Tampoco existen el cambio de estado ni la asignación de tickets.
+- No hay invitaciones por correo: el administrador crea la cuenta del miembro con una contraseña inicial.
+- Los objetivos de SLA son fijos (4, 8, 24 y 72 h según la prioridad), iguales para todas las organizaciones, y no se pausan cuando un ticket está en espera. Los tickets resueltos antes de aplicar la migración 002 no tienen fecha de resolución y se muestran como «Sin dato».
+- La lista y el tablero cargan como máximo los 100 tickets más recientes. Arrastrar tarjetas no funciona en pantallas táctiles; cada tarjeta ofrece un selector para cambiar el estado.
+- El límite de peticiones vive en memoria del proceso y asume una sola instancia del backend.
+- Las funciones posteriores al Avance 3 (cambio de estado y asignación, historial, SLA, panel, tablero, perfil, administración de la organización y las cuatro herramientas MCP nuevas) no tienen pruebas automatizadas ni evidencia archivada en `docs/evidence/`.
 - La integración de Gemini se probó manualmente, no con una batería automatizada.
 - Stripe: en la nube se verificaron la entrega del webhook (400 con firma inválida y 200 con un evento sintético) y un checkout completo con tarjeta de prueba que cambió el plan de una organización a Pro. El pago fallido, la cancelación y el 409 solo se probaron en local.
 - Pendiente de verificar en la nube: el técnico asignado que comenta su ticket, `add_ticket_comment` desde el chat desplegado y el login como técnico.
@@ -477,6 +561,8 @@ El backend aplica el tope de tickets al crear un ticket (403), el de mensajes di
 - [Avance 3 — Despliegue y verificación](docs/AVANCE-3.md)
 - [Herramientas MCP](docs/MCP-TOOLS.md)
 - Evidencias de pruebas en [docs/evidence/](docs/evidence/).
+
+Los documentos de avance describen el estado del proyecto en la fecha de cada entrega (por ejemplo, el Avance 3 documenta seis herramientas MCP); el estado actual está en este README y en [docs/MCP-TOOLS.md](docs/MCP-TOOLS.md).
 
 **Materia:** Programación Lógica y Funcional, Unidad 4.
 **Institución:** Tecnológico Nacional de México, Campus Nuevo León.
