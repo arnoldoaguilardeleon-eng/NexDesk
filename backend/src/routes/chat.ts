@@ -12,6 +12,14 @@ import { runChatTurn } from "../ai/chatService.js";
 import { createAiProvider } from "../ai/gemini.js";
 import { AiProviderError } from "../ai/types.js";
 import { consumeChatMessage, refundChatMessage } from "../services/planLimits.js";
+import { rateLimit } from "../middleware/rateLimit.js";
+
+const messageLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 10,
+  key: (req) => req.auth?.userId ?? req.ip ?? "?",
+  message: "Estás enviando mensajes muy rápido.",
+});
 
 const router = Router();
 
@@ -108,7 +116,7 @@ router.get("/conversations/:id/messages", async (req, res) => {
   }
 });
 
-router.post("/conversations/:id/messages", async (req, res) => {
+router.post("/conversations/:id/messages", messageLimiter, async (req, res) => {
   const id = z.string().regex(/^[a-f0-9]{24}$/i).safeParse(req.params.id);
   const parsed = messageSchema.safeParse(req.body);
 

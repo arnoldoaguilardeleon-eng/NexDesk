@@ -66,7 +66,7 @@ export default function Login() {
           <input
             type="password"
             required
-            minLength={signup ? 6 : undefined}
+            minLength={signup ? 8 : undefined}
             autoComplete={signup ? 'new-password' : 'current-password'}
             value={password}
             onChange={(e) => setPassword(e.target.value)}

@@ -21,7 +21,7 @@ const admin = env.SUPABASE_SERVICE_ROLE_KEY
 const createSchema = z.object({
   fullName: z.string().trim().min(2).max(100),
   email: z.string().trim().toLowerCase().email().max(200),
-  password: z.string().min(6).max(72),
+  password: z.string().min(8).max(72),
   role: z.enum(["employee", "technician"]),
 });
 

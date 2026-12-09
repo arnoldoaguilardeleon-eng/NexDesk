@@ -47,11 +47,13 @@ export default function Tickets({
   profile,
   onBack,
   initialId,
+  initialNumber,
   onOpenBoard,
 }: {
   profile: Profile
   onBack: () => void
   initialId?: string | null
+  initialNumber?: number | null
   onOpenBoard: () => void
 }) {
   const [tickets, setTickets] = useState<Ticket[]>([])
@@ -59,6 +61,8 @@ export default function Tickets({
   const [loading, setLoading] = useState(true)
   const [selectedId, setSelectedId] = useState<string | null>(initialId ?? null)
   const [detail, setDetail] = useState<TicketDetails | null>(null)
+  // Al llegar desde un enlace del chat (#12) solo se conoce el número: se resuelve al cargar la lista.
+  const [pendingNumber, setPendingNumber] = useState<number | null>(initialNumber ?? null)
   const [technicians, setTechnicians] = useState<Technician[]>([])
   const [comment, setComment] = useState('')
   const [busy, setBusy] = useState(false)
@@ -81,6 +85,13 @@ export default function Tickets({
       .catch((e) => setError(errMsg(e)))
       .finally(() => setLoading(false))
   }, [loadList])
+
+  useEffect(() => {
+    if (pendingNumber === null || tickets.length === 0) return
+    const found = tickets.find((t) => Number(t.number) === pendingNumber)
+    if (found) setSelectedId(found.id)
+    setPendingNumber(null)
+  }, [tickets, pendingNumber])
 
   useEffect(() => {
     if (!isAdmin) return

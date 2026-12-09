@@ -30,6 +30,7 @@ export default function App() {
   const [reloadKey, setReloadKey] = useState(0)
   const [view, setView] = useState<'chat' | 'members' | 'tickets' | 'dashboard' | 'board' | 'account'>('chat')
   const [focusTicketId, setFocusTicketId] = useState<string | null>(null)
+  const [focusTicketNumber, setFocusTicketNumber] = useState<number | null>(null)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -93,6 +94,7 @@ export default function App() {
       <Tickets
         profile={profile}
         initialId={focusTicketId}
+        initialNumber={focusTicketNumber}
         onBack={() => setView('chat')}
         onOpenBoard={() => setView('board')}
       />
@@ -104,10 +106,12 @@ export default function App() {
         onBack={() => setView('chat')}
         onOpenList={() => {
           setFocusTicketId(null)
+          setFocusTicketNumber(null)
           setView('tickets')
         }}
         onOpenTicket={(id) => {
           setFocusTicketId(id)
+          setFocusTicketNumber(null)
           setView('tickets')
         }}
       />
@@ -125,7 +129,16 @@ export default function App() {
     <Chat
       profile={profile}
       onOpenMembers={() => setView('members')}
-      onOpenTickets={() => setView('tickets')}
+      onOpenTickets={() => {
+        setFocusTicketId(null)
+        setFocusTicketNumber(null)
+        setView('tickets')
+      }}
+      onOpenTicketNumber={(n) => {
+        setFocusTicketId(null)
+        setFocusTicketNumber(n)
+        setView('tickets')
+      }}
       onOpenDashboard={() => setView('dashboard')}
       onOpenAccount={() => setView('account')}
     />

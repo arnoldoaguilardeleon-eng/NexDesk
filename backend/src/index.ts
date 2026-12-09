@@ -14,8 +14,12 @@ import chatRoutes from "./routes/chat.js";
 import internalRoutes from "./routes/internal.js";
 import billingRoutes from "./routes/billing.js";
 import stripeWebhookRoutes from "./routes/stripeWebhook.js";
+import { rateLimit } from "./middleware/rateLimit.js";
 
 const app = express();
+
+// Render pone un proxy delante: así req.ip es la IP real del cliente.
+app.set("trust proxy", 1);
 
 app.use(helmet());
 app.use(cors({ origin: env.FRONTEND_ORIGIN }));
@@ -43,6 +47,10 @@ app.get("/health", async (_req, res) => {
 });
 
 app.use(meRoutes);
+app.use(
+  "/register",
+  rateLimit({ windowMs: 60 * 60_000, max: 10, key: (req) => req.ip ?? "?", message: "Demasiados registros desde esta red." }),
+);
 app.use(registerRoutes);
 app.use(membersRoutes);
 app.use(organizationRoutes);

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ClipboardList, CreditCard, LayoutDashboard, Loader2, LogOut, MessageSquarePlus, Send, Trash2, User, Users, Wrench } from 'lucide-react'
+import MessageText from './MessageText'
 import { supabase } from '../lib/supabase'
 import { apiFetch, ApiError } from '../lib/api'
 import type { ChatTurnResult, Conversation, Profile, Role, StoredMessage, ToolUse } from '../types'
@@ -26,7 +27,27 @@ const ROLE_LABEL: Record<Role, string> = {
   employee: 'Empleado',
 }
 
-const SUGGESTIONS = ['¿Quién soy y cuál es mi rol?', 'Muéstrame mis tickets']
+// Preguntas de ejemplo según el rol: solo cosas que ese rol puede hacer con las herramientas MCP.
+const SUGGESTIONS: Record<Role, string[]> = {
+  employee: [
+    'Muéstrame mis tickets',
+    'Crea un ticket: mi laptop no enciende y es urgente',
+    '¿Cuál es el estado de mi ticket más reciente?',
+    '¿Quién soy y cuál es mi rol?',
+  ],
+  technician: [
+    '¿Qué tickets tengo asignados?',
+    '¿Cuáles de mis tickets están vencidos o en riesgo de SLA?',
+    '¿Cómo va mi carga de trabajo?',
+    '¿Quién soy y cuál es mi rol?',
+  ],
+  admin: [
+    '¿Cómo va el soporte?',
+    '¿Qué tickets están vencidos o en riesgo de SLA?',
+    '¿Qué tickets están sin asignar?',
+    'Muéstrame los técnicos disponibles',
+  ],
+}
 
 function errMsg(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Error inesperado'
@@ -56,12 +77,14 @@ export default function Chat({
   onOpenTickets,
   onOpenDashboard,
   onOpenAccount,
+  onOpenTicketNumber,
 }: {
   profile: Profile
   onOpenMembers: () => void
   onOpenTickets: () => void
   onOpenDashboard: () => void
   onOpenAccount: () => void
+  onOpenTicketNumber: (n: number) => void
 }) {
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -211,7 +234,10 @@ export default function Chat({
 
   async function onSend(e: FormEvent) {
     e.preventDefault()
-    const text = input.trim()
+    await send(input.trim())
+  }
+
+  async function send(text: string) {
     if (!text || sending) return
 
     const userKey = `u-${Date.now()}`
@@ -383,10 +409,10 @@ export default function Chat({
                 El asistente puede consultar tu cuenta y tus tickets. Prueba con una de estas preguntas:
               </p>
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
-                {SUGGESTIONS.map((s) => (
+                {SUGGESTIONS[profile.role].map((s) => (
                   <button
                     key={s}
-                    onClick={() => setInput(s)}
+                    onClick={() => void send(s)}
                     className="rounded-card border border-line bg-white p-4 text-left text-sm font-medium shadow-card transition duration-200 hover:-translate-y-0.5"
                   >
                     {s}
@@ -400,7 +426,7 @@ export default function Chat({
             <div key={m.key} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               <div className="max-w-[75%]">
                 <div
-                  className={`whitespace-pre-wrap rounded-card px-4 py-3 text-[15px] leading-relaxed ${
+                  className={`${m.role === 'user' ? 'whitespace-pre-wrap ' : ''}rounded-card px-4 py-3 text-[15px] leading-relaxed ${
                     m.role === 'user'
                       ? 'bg-brand text-white'
                       : m.failed
@@ -409,7 +435,7 @@ export default function Chat({
                   }`}
                 >
                   {m.failed && <div className="mb-1 text-xs font-extrabold">Respuesta incompleta</div>}
-                  {m.content}
+                  {m.role === 'assistant' ? <MessageText text={m.content} onOpenTicket={onOpenTicketNumber} /> : m.content}
                 </div>
                 {m.toolsUsed && m.toolsUsed.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1.5">

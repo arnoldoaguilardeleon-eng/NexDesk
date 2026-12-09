@@ -199,7 +199,7 @@ export default function Members({ onBack }: { onBack: () => void }) {
           </label>
           <label className="block text-sm font-medium">
             Contraseña inicial
-            <input type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} className={input} />
+            <input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} className={input} />
           </label>
           <label className="block text-sm font-medium">
             Rol
