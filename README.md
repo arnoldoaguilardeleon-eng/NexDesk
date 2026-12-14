@@ -620,6 +620,7 @@ NexDesk/
 - [Avance 3: despliegue y verificación](docs/AVANCE-3.md)
 - [Herramientas MCP](docs/MCP-TOOLS.md)
 - [Evidencias de pruebas](docs/evidence/)
+- [Restaurar el proyecto desde cero](docs/RESTAURAR.md)
 
 Los documentos de avance describen el estado del proyecto en la fecha de cada entrega (por ejemplo, el Avance 3 documenta seis herramientas MCP); el estado actual está en este README y en [docs/MCP-TOOLS.md](docs/MCP-TOOLS.md).
 
